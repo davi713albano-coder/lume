@@ -1,0 +1,262 @@
+(function () {
+  "use strict";
+
+  const form = document.getElementById("search-form");
+  const searchBtn = document.getElementById("search-btn");
+  const searchBtnLabel = document.getElementById("search-btn-label");
+  const categorySelect = document.getElementById("category");
+  const categoryCustom = document.getElementById("category-custom");
+  const alertBox = document.getElementById("alert");
+  const results = document.getElementById("results");
+  const emptyState = document.getElementById("empty-state");
+  const progressPanel = document.getElementById("progress-panel");
+  const progressStage = document.getElementById("progress-stage");
+  const progressFill = document.getElementById("progress-fill");
+  const progressDetail = document.getElementById("progress-detail");
+  const sourceBadge = document.getElementById("source-badge");
+  const statsBox = document.getElementById("stats");
+  const tableBody = document.getElementById("leads-body");
+  const tableCount = document.getElementById("table-count");
+  const filterText = document.getElementById("filter-text");
+  const filterNoSite = document.getElementById("filter-nosite");
+  const filterPhone = document.getElementById("filter-phone");
+  const exportCsv = document.getElementById("export-csv");
+  const exportXlsx = document.getElementById("export-xlsx");
+
+  let leads = [];
+  let filtered = [];
+  let polling = false;
+
+  const esc = (value) =>
+    String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  const showAlert = (title, detail) => {
+    alertBox.className = "alert alert-error";
+    alertBox.innerHTML = `<strong>${esc(title)}</strong>${detail ? esc(detail) : ""}`;
+    alertBox.hidden = false;
+  };
+
+  const hideAlert = () => {
+    alertBox.hidden = true;
+  };
+
+  const formatPhone = (value) => {
+    const digits = String(value || "").replace(/\D/g, "");
+    if (digits.length >= 11) return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`;
+    if (digits.length >= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6, 10)}`;
+    return String(value || "");
+  };
+
+  const scoreBars = (score) => {
+    const filled = Math.max(1, Math.min(4, Math.round(score / 25)));
+    let bars = "";
+    for (let i = 1; i <= 4; i++) bars += `<i class="${i <= filled ? "filled" : ""}"></i>`;
+    return `<div class="score-bars">${bars}</div>`;
+  };
+
+  const renderStats = () => {
+    const stats = {
+      total: leads.length,
+      sem_site: leads.filter((l) => l.sem_site).length,
+      com_phone: leads.filter((l) => (l.phone || "").trim()).length,
+      nota_media: leads.length
+        ? (leads.reduce((acc, l) => acc + (l.rating || 0), 0) / leads.length).toFixed(1)
+        : "0.0",
+    };
+    statsBox.innerHTML = `
+      <div class="stat"><div class="stat-value">${stats.total}</div><div class="stat-label">Leads captados</div></div>
+      <div class="stat stat-amber"><div class="stat-value">${stats.sem_site}</div><div class="stat-label">Sem site</div></div>
+      <div class="stat stat-green"><div class="stat-value">${stats.com_phone}</div><div class="stat-label">Com telefone</div></div>
+      <div class="stat stat-blue"><div class="stat-value">${stats.nota_media}</div><div class="stat-label">Nota média</div></div>
+    `;
+  };
+
+  const renderTable = () => {
+    filtered = leads.filter((lead) => {
+      if (filterNoSite.checked && !lead.sem_site) return false;
+      if (filterPhone.checked && !(lead.phone || "").trim()) return false;
+      const q = filterText.value.trim().toLowerCase();
+      if (!q) return true;
+      const haystack = `${lead.name} ${lead.address} ${lead.phone}`.toLowerCase();
+      return haystack.includes(q);
+    });
+
+    tableBody.innerHTML = filtered
+      .map((lead) => {
+        const website = lead.website || "";
+        const whatsapp = (lead.whatsapp || "").trim();
+        const rating = lead.rating || 0;
+        return `
+          <tr>
+            <td><div class="score-cell"><span class="score-num">${esc(lead.score)}</span>${scoreBars(lead.score)}</div></td>
+            <td><div class="lead-name">${esc(lead.name)}</div></td>
+            <td>${lead.sem_site ? '<span class="badge badge-nosite">Sem site</span>' : '<span class="badge badge-hassite">Tem site</span>'}</td>
+            <td>${website ? `<a class="link" href="${esc(website)}" target="_blank" rel="noopener">${esc(website.replace(/^https?:\/\//, ""))}</a>` : '<span class="rating-muted">—</span>'}</td>
+            <td class="mono">${esc(formatPhone(lead.phone)) || '<span class="rating-muted">—</span>'}</td>
+            <td>${whatsapp ? `<span class="badge badge-whats">WhatsApp</span><br/><span class="mono">${esc(formatPhone(whatsapp))}</span>` : '<span class="rating-muted">—</span>'}</td>
+            <td>${rating ? `<span class="rating">★ ${esc(rating)}</span>` : '<span class="rating-muted">—</span>'}</td>
+            <td class="mono">${esc(lead.reviews ?? "") || '<span class="rating-muted">—</span>'}</td>
+            <td><div class="address">${esc(lead.address) || "—"}</div></td>
+            <td>${lead.maps_url ? `<a class="link-maps" href="${esc(lead.maps_url)}" target="_blank" rel="noopener">Abrir no Maps ↗</a>` : '<span class="rating-muted">—</span>'}</td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    tableCount.textContent = `Mostrando ${filtered.length} de ${leads.length} leads`;
+  };
+
+  const setLoading = (loading) => {
+    searchBtn.disabled = loading;
+    searchBtnLabel.textContent = loading ? "Buscando…" : "Buscar leads";
+    if (loading) {
+      const spinner = document.createElement("span");
+      spinner.className = "spinner";
+      searchBtn.prepend(spinner);
+    } else {
+      const spinner = searchBtn.querySelector(".spinner");
+      if (spinner) spinner.remove();
+    }
+  };
+
+  const updateProgress = (stage, current, total) => {
+    progressStage.textContent = stage;
+    if (total > 0) {
+      const pct = Math.round((current / total) * 100);
+      progressFill.style.width = `${Math.max(4, pct)}%`;
+      progressDetail.textContent = `${current} de ${total}`;
+    }
+  };
+
+  const pollJob = async (jobId) => {
+    if (polling) return;
+    polling = true;
+    try {
+      while (true) {
+        const response = await fetch(`/api/search/status?job_id=${encodeURIComponent(jobId)}`);
+        const data = await response.json();
+        if (data.status === "running" || data.status === "queued") {
+          updateProgress(data.stage, data.current, data.total);
+          await new Promise((r) => setTimeout(r, 900));
+          continue;
+        }
+        progressPanel.hidden = true;
+        if (data.status === "error") {
+          showAlert("Não foi possível buscar os leads", data.error || "Erro desconhecido.");
+          return;
+        }
+        leads = data.leads || [];
+        if (leads.length === 0) {
+          emptyState.hidden = false;
+          return;
+        }
+        if (data.source === "apify") {
+          sourceBadge.textContent = "Dados via Apify (fallback)";
+          sourceBadge.hidden = false;
+        } else {
+          sourceBadge.textContent = "Scraping local";
+          sourceBadge.hidden = false;
+        }
+        renderStats();
+        renderTable();
+        results.hidden = false;
+        results.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+    } catch (err) {
+      showAlert("Erro ao acompanhar a busca", err.message);
+    } finally {
+      polling = false;
+    }
+  };
+
+  categorySelect.addEventListener("change", () => {
+    const isCustom = categorySelect.value === "__outro__";
+    categoryCustom.hidden = !isCustom;
+    if (isCustom) categoryCustom.focus();
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    hideAlert();
+    results.hidden = true;
+    emptyState.hidden = true;
+    sourceBadge.hidden = true;
+
+    const isCustom = categorySelect.value === "__outro__";
+    const category = (isCustom ? categoryCustom.value : categorySelect.value).trim();
+    if (!category) {
+      showAlert("Escolha o tipo de negócio", "Selecione uma categoria na lista ou digite uma personalizada.");
+      return;
+    }
+
+    const payload = {
+      city: document.getElementById("city").value.trim(),
+      category,
+      limit: Number(document.getElementById("limit").value),
+    };
+    if (!payload.city) {
+      showAlert("Informe a cidade", "Digite a cidade para buscar.");
+      return;
+    }
+
+    setLoading(true);
+    progressPanel.hidden = false;
+    updateProgress("Preparando…", 0, 0);
+    try {
+      const response = await fetch("/api/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Erro inesperado ao iniciar a busca.");
+      }
+      await pollJob(data.job_id);
+    } catch (err) {
+      progressPanel.hidden = true;
+      showAlert("Não foi possível iniciar a busca", err.message);
+    } finally {
+      setLoading(false);
+    }
+  });
+
+  filterText.addEventListener("input", renderTable);
+  filterNoSite.addEventListener("change", renderTable);
+  filterPhone.addEventListener("change", renderTable);
+
+  const exportLeads = async (format) => {
+    if (!filtered.length) return;
+    try {
+      const response = await fetch("/api/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ format, leads: filtered }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "Falha ao exportar.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = format === "csv" ? "leads.csv" : "leads.xlsx";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showAlert("Não foi possível exportar", err.message);
+    }
+  };
+
+  exportCsv.addEventListener("click", () => exportLeads("csv"));
+  exportXlsx.addEventListener("click", () => exportLeads("xlsx"));
+})();

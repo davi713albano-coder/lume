@@ -27,9 +27,9 @@
         <span class="brand-name">FAROL</span>
         <span class="brand-tag">radar de leads</span>
       </div>
-      <div class="quota-chip" title="Plano gratuito do Apify: US$ 5 de crédito por mês, sem cartão">
+      <div class="quota-chip" title="Scraping direto no seu computador, sem custo. Apify é usado só como fallback">
         <span class="quota-dot"></span>
-        Crédito grátis: US$ 5/mês
+        Scraping local: grátis
       </div>
     </div>
   </header>
@@ -173,9 +173,26 @@
       </p>
     </section>
 
+    <div id="progress-panel" class="panel progress-panel" hidden>
+      <div class="progress-head">
+        <span class="radar-mini" aria-hidden="true"></span>
+        <span id="progress-stage" class="progress-stage">Preparando…</span>
+      </div>
+      <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+      <p id="progress-detail" class="progress-detail"></p>
+      <p class="progress-note">
+        Uma janela do Chrome vai abrir no seu computador enquanto a busca roda — é o
+        scraping local, 100% gratuito. Não feche essa janela.
+      </p>
+    </div>
+
     <section id="alert" class="alert" hidden></section>
 
     <section id="results" class="results" hidden>
+      <div class="results-head">
+        <h2 id="results-title" class="results-title">Resultados</h2>
+        <span id="source-badge" class="badge badge-source" hidden></span>
+      </div>
       <div id="stats" class="stats"></div>
 
       <div class="panel table-panel">
@@ -238,8 +255,9 @@
 
   <footer class="footer">
     <p>
-      Farol usa o Google Maps via <a href="https://apify.com" target="_blank" rel="noopener">Apify</a> —
-      dados públicos do Google Maps. Confirme sempre os dados antes de ligar.
+      Farol raspa o Google Maps direto do seu computador — dados públicos do Google Maps.
+      Se o Google bloquear o acesso, usa o <a href="https://apify.com" target="_blank" rel="noopener">Apify</a> como fallback.
+      Confirme sempre os dados antes de ligar.
     </p>
   </footer>
 
