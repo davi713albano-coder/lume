@@ -18,10 +18,11 @@
   const tableBody = document.getElementById("leads-body");
   const tableCount = document.getElementById("table-count");
   const filterText = document.getElementById("filter-text");
-  const filterNoSite = document.getElementById("filter-nosite");
   const filterPhone = document.getElementById("filter-phone");
   const exportCsv = document.getElementById("export-csv");
   const exportXlsx = document.getElementById("export-xlsx");
+  const radarBips = document.getElementById("radar-bips");
+  const radarCaption = document.getElementById("radar-caption");
 
   let leads = [];
   let filtered = [];
@@ -36,7 +37,7 @@
       .replace(/'/g, "&#39;");
 
   const showAlert = (title, detail) => {
-    alertBox.className = "alert alert-error";
+    alertBox.className = "alert";
     alertBox.innerHTML = `<strong>${esc(title)}</strong>${detail ? esc(detail) : ""}`;
     alertBox.hidden = false;
   };
@@ -62,7 +63,6 @@
   const renderStats = () => {
     const stats = {
       total: leads.length,
-      sem_site: leads.filter((l) => l.sem_site).length,
       com_phone: leads.filter((l) => (l.phone || "").trim()).length,
       nota_media: leads.length
         ? (leads.reduce((acc, l) => acc + (l.rating || 0), 0) / leads.length).toFixed(1)
@@ -70,15 +70,36 @@
     };
     statsBox.innerHTML = `
       <div class="stat"><div class="stat-value">${stats.total}</div><div class="stat-label">Leads captados</div></div>
-      <div class="stat stat-amber"><div class="stat-value">${stats.sem_site}</div><div class="stat-label">Sem site</div></div>
       <div class="stat stat-green"><div class="stat-value">${stats.com_phone}</div><div class="stat-label">Com telefone</div></div>
-      <div class="stat stat-blue"><div class="stat-value">${stats.nota_media}</div><div class="stat-label">Nota média</div></div>
+      <div class="stat stat-amber"><div class="stat-value">${stats.nota_media}</div><div class="stat-label">Nota média</div></div>
     `;
+  };
+
+  const renderBlips = () => {
+    if (!radarBips) return;
+    radarBips.innerHTML = "";
+    const total = Math.min(leads.length, 16);
+    for (let i = 0; i < total; i++) {
+      const angle = i * 137.5;
+      const radius = 24 + ((i * 17) % 46);
+      const rad = (angle * Math.PI) / 180;
+      const x = 50 + radius * Math.cos(rad);
+      const y = 50 + radius * Math.sin(rad);
+      const bip = document.createElement("span");
+      bip.className = "bip";
+      bip.style.left = `${x.toFixed(2)}%`;
+      bip.style.top = `${y.toFixed(2)}%`;
+      bip.style.animationDelay = `${i * 90}ms, ${0.5 + i * 0.09}s`;
+      radarBips.appendChild(bip);
+    }
+    if (radarCaption) {
+      radarCaption.textContent = `${total} sinal${total === 1 ? "" : "s"} captado${total === 1 ? "" : "s"}`;
+      radarCaption.classList.add("live");
+    }
   };
 
   const renderTable = () => {
     filtered = leads.filter((lead) => {
-      if (filterNoSite.checked && !lead.sem_site) return false;
       if (filterPhone.checked && !(lead.phone || "").trim()) return false;
       const q = filterText.value.trim().toLowerCase();
       if (!q) return true;
@@ -88,15 +109,12 @@
 
     tableBody.innerHTML = filtered
       .map((lead) => {
-        const website = lead.website || "";
         const whatsapp = (lead.whatsapp || "").trim();
         const rating = lead.rating || 0;
         return `
           <tr>
             <td><div class="score-cell"><span class="score-num">${esc(lead.score)}</span>${scoreBars(lead.score)}</div></td>
             <td><div class="lead-name">${esc(lead.name)}</div></td>
-            <td>${lead.sem_site ? '<span class="badge badge-nosite">Sem site</span>' : '<span class="badge badge-hassite">Tem site</span>'}</td>
-            <td>${website ? `<a class="link" href="${esc(website)}" target="_blank" rel="noopener">${esc(website.replace(/^https?:\/\//, ""))}</a>` : '<span class="rating-muted">—</span>'}</td>
             <td class="mono">${esc(formatPhone(lead.phone)) || '<span class="rating-muted">—</span>'}</td>
             <td>${whatsapp ? `<span class="badge badge-whats">WhatsApp</span><br/><span class="mono">${esc(formatPhone(whatsapp))}</span>` : '<span class="rating-muted">—</span>'}</td>
             <td>${rating ? `<span class="rating">★ ${esc(rating)}</span>` : '<span class="rating-muted">—</span>'}</td>
@@ -113,7 +131,7 @@
 
   const setLoading = (loading) => {
     searchBtn.disabled = loading;
-    searchBtnLabel.textContent = loading ? "Buscando…" : "Buscar leads";
+    searchBtnLabel.textContent = loading ? "Varrendo…" : "Varrer a cidade";
     if (loading) {
       const spinner = document.createElement("span");
       spinner.className = "spinner";
@@ -153,15 +171,19 @@
         leads = data.leads || [];
         if (leads.length === 0) {
           emptyState.hidden = false;
+          if (radarCaption) {
+            radarCaption.textContent = "nenhum sinal";
+            radarCaption.classList.remove("live");
+          }
           return;
         }
         if (data.source === "apify") {
           sourceBadge.textContent = "Dados via Apify (fallback)";
-          sourceBadge.hidden = false;
         } else {
           sourceBadge.textContent = "Scraping local";
-          sourceBadge.hidden = false;
         }
+        sourceBadge.hidden = false;
+        renderBlips();
         renderStats();
         renderTable();
         results.hidden = false;
@@ -205,6 +227,11 @@
       return;
     }
 
+    if (radarCaption) {
+      radarCaption.textContent = "varrendo a cidade…";
+      radarCaption.classList.add("live");
+    }
+
     setLoading(true);
     progressPanel.hidden = false;
     updateProgress("Preparando…", 0, 0);
@@ -228,7 +255,6 @@
   });
 
   filterText.addEventListener("input", renderTable);
-  filterNoSite.addEventListener("change", renderTable);
   filterPhone.addEventListener("change", renderTable);
 
   const exportLeads = async (format) => {
@@ -259,4 +285,26 @@
 
   exportCsv.addEventListener("click", () => exportLeads("csv"));
   exportXlsx.addEventListener("click", () => exportLeads("xlsx"));
+
+  const revealOnScroll = () => {
+    const items = document.querySelectorAll("[data-reveal]");
+    if (!("IntersectionObserver" in window)) {
+      items.forEach((el) => el.classList.add("revealed"));
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("revealed");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12 }
+    );
+    items.forEach((el) => observer.observe(el));
+  };
+
+  revealOnScroll();
 })();

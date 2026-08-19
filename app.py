@@ -88,6 +88,8 @@ def _worker(job, city, category, limit):
         return
 
     scored = [score_lead(lead) for lead in leads]
+    # O Farol só entrega negócios SEM site: filtra o resto.
+    scored = [lead for lead in scored if lead["sem_site"]]
     scored.sort(key=lambda lead: lead["score"], reverse=True)
     with JOBS_LOCK:
         job["leads"] = scored
