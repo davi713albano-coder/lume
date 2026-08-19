@@ -217,16 +217,13 @@ async def scrape_maps(
                 if await phone_el.count():
                     lead["phone"] = await phone_el.get_attribute("href")
                     lead["phone"] = lead["phone"].replace("tel:", "").strip()
-                site_el = panel.locator('a[data-attrid="website"]').first
+                site_el = panel.locator('a[data-item-id="authority"]').first
                 if await site_el.count():
                     lead["website"] = await site_el.get_attribute("href") or ""
-                # Fallback: procurar link externo no painel.
-                if not lead["website"]:
-                    for a in await panel.locator("a").all():
-                        href = await a.get_attribute("href") or ""
-                        if href.startswith("http") and "google.com" not in href and "/maps/" not in href:
-                            lead["website"] = href
-                            break
+                else:
+                    site_el = panel.locator('a[data-attrid="website"]').first
+                    if await site_el.count():
+                        lead["website"] = await site_el.get_attribute("href") or ""
             except Exception:
                 pass  # card sem detalhes não derruba a busca
             await report("Lendo telefones e sites…", idx + 1, len(leads))
