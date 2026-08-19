@@ -54,7 +54,9 @@ def _worker(job, city, category, limit):
     try:
         with JOBS_LOCK:
             job["status"] = "running"
-        leads = run_scrape(category, city, limit, progress=progress, headless=HEADLESS)
+        # Varre mais do que o pedido para sobrar leads sem site após o filtro.
+        raw_limit = min(limit + 10, 100)
+        leads = run_scrape(category, city, raw_limit, progress=progress, headless=HEADLESS)
         source = "local"
     except BlockedError as exc:
         # Fallback automático para o Apify se configurado.
@@ -91,6 +93,15 @@ def _worker(job, city, category, limit):
     # O Farol só entrega negócios SEM site: filtra o resto.
     scored = [lead for lead in scored if lead["sem_site"]]
     scored.sort(key=lambda lead: lead["score"], reverse=True)
+    # Remove duplicados (o Maps repete cards ao rolar).
+    seen = set()
+    unique = []
+    for lead in scored:
+        key = (lead["name"] or "").casefold()
+        if key and key not in seen:
+            seen.add(key)
+            unique.append(lead)
+    scored = unique[:limit]
     with JOBS_LOCK:
         job["leads"] = scored
         job["stats"] = build_stats(scored)

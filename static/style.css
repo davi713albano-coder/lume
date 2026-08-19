@@ -503,6 +503,11 @@ body {
   color: var(--text);
 }
 
+.field select optgroup[label^="Mais recomendados"] {
+  color: var(--amber);
+  font-weight: 700;
+}
+
 /* ---------- Buttons ---------- */
 
 .btn {
