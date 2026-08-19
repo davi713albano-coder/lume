@@ -1,0 +1,185 @@
+"""Farol v2 — scraping local do Google Maps com fallback para o Apify."""
+
+import io
+import os
+import threading
+import uuid
+from collections import OrderedDict
+
+from dotenv import load_dotenv
+from flask import Flask, jsonify, render_template, request, send_file
+
+from leadfinder import apify_client
+from leadfinder.export import build_csv, build_xlsx
+from leadfinder.scoring import build_stats, score_lead
+from leadfinder.scraper import BlockedError, ScraperError
+
+load_dotenv()
+
+app = Flask(__name__)
+app.config["JSON_SORT_KEYS"] = False
+
+JOBS: OrderedDict = OrderedDict()
+JOBS_LOCK = threading.Lock()
+
+HEADLESS = os.environ.get("FAROL_HEADLESS", "").strip().lower() in ("1", "true", "yes")
+
+
+def _make_job():
+    job = {
+        "id": uuid.uuid4().hex[:12],
+        "status": "queued",
+        "stage": "Na fila…",
+        "current": 0,
+        "total": 0,
+        "leads": [],
+        "stats": {},
+        "source": None,
+        "error": None,
+    }
+    with JOBS_LOCK:
+        JOBS[job["id"]] = job
+        while len(JOBS) > 50:
+            JOBS.popitem(last=False)
+    return job
+
+
+def _worker(job, city, category, limit):
+    def progress(stage, current=0, total=0):
+        with JOBS_LOCK:
+            job["stage"] = stage
+            job["current"] = current
+            job["total"] = total
+
+    try:
+        with JOBS_LOCK:
+            job["status"] = "running"
+        leads = run_scrape(category, city, limit, progress=progress, headless=HEADLESS)
+        source = "local"
+    except BlockedError as exc:
+        # Fallback automático para o Apify se configurado.
+        if apify_client.is_configured():
+            progress("Google bloqueou o scraping local; usando o Apify…")
+            try:
+                leads = apify_client.search_maps(f"{category} em {city}", limit=limit)
+                source = "apify"
+            except Exception as exc2:
+                with JOBS_LOCK:
+                    job["status"] = "error"
+                    job["error"] = f"Scraping bloqueado e fallback falhou: {exc2}"
+                return
+        else:
+            with JOBS_LOCK:
+                job["status"] = "error"
+                job["error"] = (
+                    "O Google bloqueou o scraping local. Configure APIFY_TOKEN no "
+                    ".env para usar o fallback, ou tente novamente mais tarde."
+                )
+            return
+    except ScraperError as exc:
+        with JOBS_LOCK:
+            job["status"] = "error"
+            job["error"] = str(exc)
+        return
+    except Exception as exc:  # pragma: no cover
+        with JOBS_LOCK:
+            job["status"] = "error"
+            job["error"] = f"Erro inesperado: {exc}"
+        return
+
+    scored = [score_lead(lead) for lead in leads]
+    scored.sort(key=lambda lead: lead["score"], reverse=True)
+    with JOBS_LOCK:
+        job["leads"] = scored
+        job["stats"] = build_stats(scored)
+        job["source"] = source
+        job["status"] = "done"
+
+
+def run_scrape(category, city, limit, progress=None, headless=False):
+    """Gancho: importado do scraper por padrão, monkey-patched nos testes."""
+    from leadfinder.scraper import run_scrape as _real
+
+    return _real(category, city, limit, progress=progress, headless=headless)
+
+
+@app.get("/")
+def index():
+    return render_template("index.html")
+
+
+@app.get("/api/health")
+def health():
+    return jsonify({"ok": True})
+
+
+@app.post("/api/search")
+def search():
+    payload = request.get_json(silent=True) or {}
+    city = str(payload.get("city") or "").strip()
+    category = str(payload.get("category") or "").strip()
+    try:
+        limit = max(1, min(int(payload.get("limit") or 20), 100))
+    except (TypeError, ValueError):
+        limit = 20
+
+    if not city or not category:
+        return jsonify({"error": "Informe a cidade e a categoria."}), 400
+
+    job = _make_job()
+    thread = threading.Thread(
+        target=_worker, args=(job, city, category, limit), daemon=True
+    )
+    thread.start()
+    return jsonify({"job_id": job["id"]})
+
+
+@app.get("/api/search/status")
+def search_status():
+    job_id = request.args.get("job_id", "")
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+        if not job:
+            return jsonify({"error": "Job não encontrado."}), 404
+        snapshot = {
+            "status": job["status"],
+            "stage": job["stage"],
+            "current": job["current"],
+            "total": job["total"],
+            "leads": job["leads"],
+            "stats": job["stats"],
+            "source": job["source"],
+            "error": job["error"],
+        }
+    return jsonify(snapshot)
+
+
+@app.post("/api/export")
+def export():
+    payload = request.get_json(silent=True) or {}
+    fmt = payload.get("format")
+    leads = payload.get("leads") or []
+
+    if fmt not in ("csv", "xlsx"):
+        return jsonify({"error": "Formato inválido."}), 400
+
+    if fmt == "csv":
+        content = build_csv(leads)
+        filename = "leads.csv"
+        mimetype = "text/csv; charset=utf-8"
+    else:
+        content = build_xlsx(leads)
+        filename = "leads.xlsx"
+        mimetype = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+    return send_file(
+        io.BytesIO(content),
+        as_attachment=True,
+        download_name=filename,
+        mimetype=mimetype,
+    )
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)
