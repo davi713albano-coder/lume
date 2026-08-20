@@ -27,8 +27,9 @@ transforma o Google Maps num radar de prospecção:
 | Nota no Maps | 30 pts | Negócio bem avaliado investe em imagem |
 | Volume de avaliações | 30 pts | Movimentação = chance de contratar |
 
-- **Contato pronto** — telefone normalizado, link do WhatsApp, endereço e perfil
-  no Maps, prontos para exportar em CSV ou Excel e partir para a ligação.
+- **Contato pronto** — telefone normalizado, link do WhatsApp, Instagram,
+  endereço e perfil no Maps, prontos para exportar em CSV ou Excel e partir
+  para a ligação.
 
 ## Como funciona
 

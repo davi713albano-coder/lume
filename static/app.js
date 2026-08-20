@@ -112,6 +112,8 @@
     tableBody.innerHTML = filtered
       .map((lead) => {
         const whatsapp = (lead.whatsapp || "").trim();
+        const instagram = (lead.instagram || "").trim();
+        const instaHandle = instagram ? "@" + instagram.replace(/^https?:\/\/(www\.)?(mobile\.)?instagram\.com\//i, "").replace(/\/+$/, "") : "";
         const rating = lead.rating || 0;
         return `
           <tr>
@@ -119,6 +121,7 @@
             <td><div class="lead-name">${esc(lead.name)}</div></td>
             <td class="mono">${esc(formatPhone(lead.phone)) || '<span class="rating-muted">—</span>'}</td>
             <td>${whatsapp ? `<span class="badge badge-whats">WhatsApp</span><br/><span class="mono">${esc(formatPhone(whatsapp))}</span>` : '<span class="rating-muted">—</span>'}</td>
+            <td>${instagram ? `<a class="link-maps" href="${esc(instagram)}" target="_blank" rel="noopener">${esc(instaHandle)} ↗</a>` : '<span class="rating-muted">—</span>'}</td>
             <td>${rating ? `<span class="rating">★ ${esc(rating)}</span>` : '<span class="rating-muted">—</span>'}</td>
             <td class="mono">${esc(lead.reviews ?? "") || '<span class="rating-muted">—</span>'}</td>
             <td><div class="address">${esc(lead.address) || "—"}</div></td>

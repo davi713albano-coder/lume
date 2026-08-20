@@ -85,6 +85,7 @@ def normalize(row: dict) -> dict:
         "website": row.get("website") or "",
         "phone": normalize_phone(row.get("phone")),
         "whatsapp": "",
+        "instagram": "",
         "rating": _to_float(row.get("rating")),
         "reviews": _to_int(row.get("reviews_count")),
         "address": row.get("address") or "",

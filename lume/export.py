@@ -13,6 +13,7 @@ COLUMNS = [
     ("website", "Website"),
     ("phone", "Telefone"),
     ("whatsapp", "WhatsApp"),
+    ("instagram", "Instagram"),
     ("rating", "Nota"),
     ("reviews", "Avaliacoes"),
     ("address", "Endereco"),
@@ -53,7 +54,7 @@ def build_xlsx(leads: list[dict]) -> bytes:
         for col_idx, value in enumerate(_row(lead), start=1):
             sheet.cell(row=row_idx, column=col_idx, value=value)
 
-    widths = [8, 40, 12, 40, 20, 20, 8, 12, 50, 50]
+    widths = [8, 40, 12, 40, 20, 20, 40, 8, 12, 50, 50]
     for idx, width in enumerate(widths, start=1):
         sheet.column_dimensions[chr(64 + idx)].width = width
 

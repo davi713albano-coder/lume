@@ -8,6 +8,7 @@ from lume.scraper import (
     ScraperError,
     build_search_url,
     normalize_card,
+    normalize_instagram,
     parse_reviews,
     parse_rating,
 )
@@ -63,3 +64,26 @@ def test_normalize_card_sem_dados():
 
 def test_excecoes_existem():
     assert issubclass(BlockedError, ScraperError)
+
+
+def test_normalize_instagram_perfil():
+    assert normalize_instagram("https://www.instagram.com/pizzariadoze/") == "https://www.instagram.com/pizzariadoze/"
+    assert normalize_instagram("instagram.com/pizzariadoze?igsh=abc123") == "https://www.instagram.com/pizzariadoze/"
+    assert normalize_instagram("https://mobile.instagram.com/pizzariadoze") == "https://www.instagram.com/pizzariadoze/"
+    assert normalize_instagram("@pizzariadoze") == "https://www.instagram.com/pizzariadoze/"
+
+
+def test_normalize_instagram_ignora_posts():
+    assert normalize_instagram("https://www.instagram.com/p/AbC123/") == ""
+    assert normalize_instagram("https://www.instagram.com/reel/AbC123/") == ""
+
+
+def test_normalize_instagram_vazio():
+    assert normalize_instagram("") == ""
+    assert normalize_instagram(None) == ""
+    assert normalize_instagram("https://facebook.com/pizzariadoze") == ""
+
+
+def test_normalize_card_inclui_instagram_vazio():
+    out = normalize_card({})
+    assert out["instagram"] == ""

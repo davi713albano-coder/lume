@@ -54,6 +54,29 @@ def parse_reviews(value) -> int:
     return int(parsed)
 
 
+def normalize_instagram(value) -> str:
+    """'https://www.instagram.com/pizzariadoze/?igsh=abc' | '@pizzariadoze' -> 'https://www.instagram.com/pizzariadoze/'
+
+    Links de post/reel (não são perfil) retornam ''.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if text.startswith("@"):
+        text = "instagram.com/" + text[1:]
+    text = text.lower().replace("mobile.", "").replace("www.", "")
+    match = re.search(r"(?:instagram\.com|instagr\.am)/([a-zA-Z0-9_.]+)", text)
+    if not match:
+        return ""
+    handle = match.group(1)
+    if handle in (
+        "p", "reel", "tv", "stories", "explore", "share", "accounts",
+        "direct", "discover", "oembed", "embeds", "blog",
+    ):
+        return ""
+    return f"https://www.instagram.com/{handle}/"
+
+
 def normalize_card(card: dict) -> dict:
     return {
         "name": (card.get("name") or "").strip(),
@@ -63,6 +86,7 @@ def normalize_card(card: dict) -> dict:
         "maps_url": (card.get("href") or "").strip(),
         "phone": normalize_phone(card.get("phone")),
         "website": "",
+        "instagram": "",
     }
 
 
@@ -225,6 +249,10 @@ async def scrape_maps(
                     site_el = panel.locator('a[data-attrid="website"]').first
                     if await site_el.count():
                         lead["website"] = await site_el.get_attribute("href") or ""
+                insta_el = panel.locator('a[href*="instagram.com"], a[href*="instagr.am"]').first
+                if await insta_el.count():
+                    href = await insta_el.get_attribute("href")
+                    lead["instagram"] = normalize_instagram(href) if href else ""
             except Exception:
                 pass  # card sem detalhes não derruba a busca
             await report("Lendo telefones e sites…", idx + 1, len(leads))

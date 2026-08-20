@@ -28,3 +28,4 @@ def test_normalize_sem_dados():
     assert out["name"] == ""
     assert out["maps_url"] == ""
     assert out["whatsapp"] == ""
+    assert out["instagram"] == ""
