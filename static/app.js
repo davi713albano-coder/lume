@@ -25,6 +25,7 @@
   const historyBody = document.getElementById("history-body");
   const historyCount = document.getElementById("history-count");
   const historyStatusFilter = document.getElementById("history-status-filter");
+  const historyClear = document.getElementById("history-clear");
   const radarBips = document.getElementById("radar-bips");
   const radarCaption = document.getElementById("radar-caption");
 
@@ -345,6 +346,18 @@
       loadHistory();
     });
     if (historyStatusFilter) historyStatusFilter.addEventListener("change", loadHistory);
+    if (historyClear) {
+      historyClear.addEventListener("click", async () => {
+        if (!confirm("Apagar TODOS os leads do histórico? Essa ação não pode ser desfeita.")) return;
+        try {
+          const response = await fetch("/api/leads/clear", { method: "POST" });
+          if (!response.ok) throw new Error("Falha ao limpar o histórico.");
+          loadHistory();
+        } catch (err) {
+          showAlert("Não foi possível limpar o histórico", err.message);
+        }
+      });
+    }
     loadHistory();
   }
 

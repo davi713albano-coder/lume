@@ -82,3 +82,15 @@ def test_search_bloqueado_sem_fallback():
         time.sleep(0.3)
     assert result["status"] == "error"
     assert "bloqueou" in result["error"]
+
+
+def test_limpar_historico():
+    import lume.db as db
+
+    db.save_and_decorate("Campinas", "barbearias", "local", [{"name": "X", "maps_url": "https://maps/clear1", "sem_site": True, "score": 50}])
+    before = len(db.list_leads())
+    assert before >= 1
+    r = client.post("/api/leads/clear")
+    assert r.status_code == 200 and r.get_json()["ok"] is True
+    assert r.get_json()["cleared"] == before
+    assert db.list_leads() == []

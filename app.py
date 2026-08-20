@@ -13,7 +13,7 @@ load_dotenv()
 
 import lume.db as db_module
 from lume import apify_client
-from lume.db import list_leads, save_and_decorate, set_status
+from lume.db import clear_leads, list_leads, save_and_decorate, set_status
 from lume.export import build_csv, build_xlsx
 from lume.scoring import build_stats, score_lead
 from lume.scraper import BlockedError, ScraperError
@@ -215,6 +215,12 @@ def lead_status(lead_id):
     except ValueError:
         return jsonify({"error": "Status inválido."}), 400
     return jsonify({"ok": True})
+
+
+@app.post("/api/leads/clear")
+def leads_clear():
+    cleared = clear_leads()
+    return jsonify({"ok": True, "cleared": cleared})
 
 
 if __name__ == "__main__":

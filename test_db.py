@@ -78,3 +78,12 @@ def test_list_leads_search():
     db.save_and_decorate("Campinas", "barbearias", "local", [_lead("Barbearia ABC")])
     assert len(db.list_leads(search="abc")) == 1
     assert len(db.list_leads(search="pizzaria")) == 0
+
+
+def test_clear_leads():
+    _setup()
+    db.save_and_decorate("Campinas", "barbearias", "local", [_lead("Barbearia A"), _lead("Barbearia B")])
+    assert len(db.list_leads()) == 2
+    cleared = db.clear_leads()
+    assert cleared == 2
+    assert db.list_leads() == []

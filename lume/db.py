@@ -142,3 +142,10 @@ def set_status(lead_id: int, status: str) -> None:
         raise ValueError(f"Status inválido: {status}")
     with get_conn() as conn:
         conn.execute("UPDATE leads SET status = ? WHERE id = ?", (status, lead_id))
+
+
+def clear_leads() -> int:
+    """Apaga todos os leads do histórico. Retorna quantos foram removidos."""
+    with get_conn() as conn:
+        cursor = conn.execute("DELETE FROM leads")
+        return cursor.rowcount
