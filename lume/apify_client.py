@@ -8,6 +8,8 @@ import time
 
 import requests
 
+from lume.phones import normalize_phone
+
 ACTOR_ID = "s-r~free-google-maps-scraper"
 API_BASE = "https://api.apify.com/v2"
 
@@ -81,7 +83,7 @@ def normalize(row: dict) -> dict:
     return {
         "name": row.get("name") or "",
         "website": row.get("website") or "",
-        "phone": row.get("phone") or "",
+        "phone": normalize_phone(row.get("phone")),
         "whatsapp": "",
         "rating": _to_float(row.get("rating")),
         "reviews": _to_int(row.get("reviews_count")),

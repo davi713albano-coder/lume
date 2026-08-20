@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 
-echo === Farol - Radar de Leads (v2, scraping local) ===
+echo === Lume - Radar de Leads (scraping local) ===
 echo.
 
 if not exist ".venv" (

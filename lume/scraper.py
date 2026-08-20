@@ -5,7 +5,8 @@ import random
 import re
 from urllib.parse import quote_plus
 
-from leadfinder.stealth import STEALTH_SCRIPT, detect_block
+from lume.phones import normalize_phone
+from lume.stealth import STEALTH_SCRIPT, detect_block
 
 
 class ScraperError(Exception):
@@ -60,7 +61,7 @@ def normalize_card(card: dict) -> dict:
         "reviews": parse_reviews(card.get("reviews")),
         "address": (card.get("address") or "").strip(),
         "maps_url": (card.get("href") or "").strip(),
-        "phone": "",
+        "phone": normalize_phone(card.get("phone")),
         "website": "",
     }
 
@@ -215,8 +216,8 @@ async def scrape_maps(
                 panel = page.locator('div[role="main"]')
                 phone_el = panel.locator('a[href^="tel:"]').first
                 if await phone_el.count():
-                    lead["phone"] = await phone_el.get_attribute("href")
-                    lead["phone"] = lead["phone"].replace("tel:", "").strip()
+                    href = await phone_el.get_attribute("href")
+                    lead["phone"] = normalize_phone(href.replace("tel:", "").strip()) if href else ""
                 site_el = panel.locator('a[data-item-id="authority"]').first
                 if await site_el.count():
                     lead["website"] = await site_el.get_attribute("href") or ""

@@ -2,7 +2,7 @@
 import sys
 sys.path.insert(0, ".")
 
-from leadfinder.stealth import STEALTH_SCRIPT, BLOCK_PATTERNS, detect_block
+from lume.stealth import STEALTH_SCRIPT, BLOCK_PATTERNS, detect_block
 
 
 def test_stealth_script_cobre_sinais_criticos():

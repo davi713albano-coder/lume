@@ -3,7 +3,7 @@ import sys
 from urllib.parse import quote_plus
 sys.path.insert(0, ".")
 
-from leadfinder.scraper import (
+from lume.scraper import (
     BlockedError,
     ScraperError,
     build_search_url,
@@ -42,6 +42,7 @@ def test_normalize_card_completo():
         "reviews": "(210)",
         "address": "Av. Paulista, 1000",
         "href": "https://www.google.com/maps/place/Pizzaria",
+        "phone": "019988887777",
     }
     out = normalize_card(card)
     assert out["name"] == "Pizzaria do Zé"
@@ -49,6 +50,7 @@ def test_normalize_card_completo():
     assert out["reviews"] == 210
     assert out["address"] == "Av. Paulista, 1000"
     assert out["maps_url"] == "https://www.google.com/maps/place/Pizzaria"
+    assert out["phone"] == "19988887777"
 
 
 def test_normalize_card_sem_dados():

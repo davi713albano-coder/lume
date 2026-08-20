@@ -5,7 +5,7 @@ import time
 sys.path.insert(0, ".")
 
 import app as app_mod
-from leadfinder.scraper import BlockedError
+from lume.scraper import BlockedError
 
 
 def fake_scrape(category, city, limit, progress=None, headless=False):
@@ -31,7 +31,7 @@ def test_health():
 
 def test_index_serve_pagina():
     r = client.get("/")
-    assert r.status_code == 200 and b"FAROL" in r.data
+    assert r.status_code == 200 and b"LUME" in r.data
 
 
 def test_search_cria_job_e_polling():

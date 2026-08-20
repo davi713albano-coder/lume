@@ -47,7 +47,9 @@
   };
 
   const formatPhone = (value) => {
-    const digits = String(value || "").replace(/\D/g, "");
+    let digits = String(value || "").replace(/\D/g, "");
+    if (digits.startsWith("55") && (digits.length === 12 || digits.length === 13)) digits = digits.slice(2);
+    if (digits.startsWith("0") && !digits.startsWith("0800") && (digits.length === 11 || digits.length === 12)) digits = digits.slice(1);
     if (digits.length >= 11) return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`;
     if (digits.length >= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6, 10)}`;
     return String(value || "");

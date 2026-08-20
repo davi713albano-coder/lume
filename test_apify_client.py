@@ -2,7 +2,7 @@
 import sys
 sys.path.insert(0, ".")
 
-from leadfinder.apify_client import normalize
+from lume.apify_client import normalize
 
 
 def test_normalize_formato_apify():
@@ -20,7 +20,7 @@ def test_normalize_formato_apify():
     assert out["rating"] == 4.5
     assert out["reviews"] == 30
     assert "place_id:ChIJabc" in out["maps_url"]
-    assert out["phone"] == "+55 11 98888-7777"
+    assert out["phone"] == "11988887777"
 
 
 def test_normalize_sem_dados():

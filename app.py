@@ -1,4 +1,4 @@
-"""Farol v2 — scraping local do Google Maps com fallback para o Apify."""
+"""Lume — scraping local do Google Maps com fallback para o Apify."""
 
 import io
 import os
@@ -9,10 +9,10 @@ from collections import OrderedDict
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request, send_file
 
-from leadfinder import apify_client
-from leadfinder.export import build_csv, build_xlsx
-from leadfinder.scoring import build_stats, score_lead
-from leadfinder.scraper import BlockedError, ScraperError
+from lume import apify_client
+from lume.export import build_csv, build_xlsx
+from lume.scoring import build_stats, score_lead
+from lume.scraper import BlockedError, ScraperError
 
 load_dotenv()
 
@@ -22,7 +22,7 @@ app.config["JSON_SORT_KEYS"] = False
 JOBS: OrderedDict = OrderedDict()
 JOBS_LOCK = threading.Lock()
 
-HEADLESS = os.environ.get("FAROL_HEADLESS", "").strip().lower() in ("1", "true", "yes")
+HEADLESS = os.environ.get("LUME_HEADLESS", "").strip().lower() in ("1", "true", "yes")
 
 
 def _make_job():
@@ -90,7 +90,7 @@ def _worker(job, city, category, limit):
         return
 
     scored = [score_lead(lead) for lead in leads]
-    # O Farol só entrega negócios SEM site: filtra o resto.
+    # O Lume só entrega negócios SEM site: filtra o resto.
     scored = [lead for lead in scored if lead["sem_site"]]
     scored.sort(key=lambda lead: lead["score"], reverse=True)
     # Remove duplicados (o Maps repete cards ao rolar).
@@ -111,7 +111,7 @@ def _worker(job, city, category, limit):
 
 def run_scrape(category, city, limit, progress=None, headless=False):
     """Gancho: importado do scraper por padrão, monkey-patched nos testes."""
-    from leadfinder.scraper import run_scrape as _real
+    from lume.scraper import run_scrape as _real
 
     return _real(category, city, limit, progress=progress, headless=headless)
 

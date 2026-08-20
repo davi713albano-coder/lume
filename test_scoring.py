@@ -2,7 +2,7 @@
 import sys
 sys.path.insert(0, ".")
 
-from leadfinder.scoring import build_stats, score_lead
+from lume.scoring import build_stats, score_lead
 
 
 def test_score_sem_site_nota_alta():
