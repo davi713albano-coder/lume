@@ -28,6 +28,23 @@ JOBS_LOCK = threading.Lock()
 
 HEADLESS = os.environ.get("LUME_HEADLESS", "").strip().lower() in ("1", "true", "yes")
 
+VALID_MODES = ("sem_site", "todos", "com_site")
+VALID_SORTS = ("score", "rating", "reviews", "name")
+
+
+def _as_float(value, default=0.0) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _as_int(value, default=0) -> int:
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return default
+
 
 def _make_job():
     job = {
@@ -39,6 +56,7 @@ def _make_job():
         "leads": [],
         "stats": {},
         "source": None,
+        "mode": None,
         "error": None,
     }
     with JOBS_LOCK:
@@ -48,26 +66,39 @@ def _make_job():
     return job
 
 
-def _worker(job, city, category, limit):
+def _worker(
+    job,
+    city,
+    category,
+    limit,
+    district="",
+    mode="sem_site",
+    min_rating=0.0,
+    min_reviews=0,
+    sort_by="score",
+    com_phone=False,
+):
     def progress(stage, current=0, total=0):
         with JOBS_LOCK:
             job["stage"] = stage
             job["current"] = current
             job["total"] = total
 
+    location = f"{district}, {city}" if district else city
+
     try:
         with JOBS_LOCK:
             job["status"] = "running"
-        # Varre mais do que o pedido para sobrar leads sem site após o filtro.
+        # Varre mais do que o pedido para sobrar leads após o filtro do modo.
         raw_limit = min(limit + 10, 100)
-        leads = run_scrape(category, city, raw_limit, progress=progress, headless=HEADLESS)
+        leads = run_scrape(category, location, raw_limit, progress=progress, headless=HEADLESS)
         source = "local"
     except BlockedError as exc:
         # Fallback automático para o Apify se configurado.
         if apify_client.is_configured():
             progress("Google bloqueou o scraping local; usando o Apify…")
             try:
-                leads = apify_client.search_maps(f"{category} em {city}", limit=limit)
+                leads = apify_client.search_maps(f"{category} em {location}", limit=limit)
                 source = "apify"
             except Exception as exc2:
                 with JOBS_LOCK:
@@ -93,10 +124,32 @@ def _worker(job, city, category, limit):
             job["error"] = f"Erro inesperado: {exc}"
         return
 
-    scored = [score_lead(lead) for lead in leads]
-    # O Lume só entrega negócios SEM site: filtra o resto.
-    scored = [lead for lead in scored if lead["sem_site"]]
-    scored.sort(key=lambda lead: lead["score"], reverse=True)
+    scored = [score_lead(lead, mode) for lead in leads]
+
+    # Modo de busca define o foco: sem site, todos ou só com site.
+    if mode == "sem_site":
+        scored = [lead for lead in scored if lead["sem_site"]]
+    elif mode == "com_site":
+        scored = [lead for lead in scored if not lead["sem_site"]]
+
+    # Filtros de qualidade.
+    if min_rating > 0:
+        scored = [lead for lead in scored if (lead.get("rating") or 0) >= min_rating]
+    if min_reviews > 0:
+        scored = [lead for lead in scored if (lead.get("reviews") or 0) >= min_reviews]
+    if com_phone:
+        scored = [lead for lead in scored if (lead.get("phone") or "").strip()]
+
+    # Ordenação.
+    if sort_by == "rating":
+        scored.sort(key=lambda lead: lead.get("rating") or 0, reverse=True)
+    elif sort_by == "reviews":
+        scored.sort(key=lambda lead: lead.get("reviews") or 0, reverse=True)
+    elif sort_by == "name":
+        scored.sort(key=lambda lead: (lead.get("name") or "").casefold())
+    else:
+        scored.sort(key=lambda lead: lead["score"], reverse=True)
+
     # Remove duplicados (o Maps repete cards ao rolar).
     seen = set()
     unique = []
@@ -112,6 +165,7 @@ def _worker(job, city, category, limit):
         job["leads"] = scored
         job["stats"] = build_stats(scored)
         job["source"] = source
+        job["mode"] = mode
         job["status"] = "done"
 
 
@@ -137,6 +191,18 @@ def search():
     payload = request.get_json(silent=True) or {}
     city = str(payload.get("city") or "").strip()
     category = str(payload.get("category") or "").strip()
+    district = str(payload.get("district") or "").strip()
+    mode = payload.get("mode") or "sem_site"
+    sort_by = payload.get("sort_by") or "score"
+    min_rating = _as_float(payload.get("min_rating"))
+    min_reviews = _as_int(payload.get("min_reviews"))
+    com_phone = bool(payload.get("com_phone"))
+
+    if mode not in VALID_MODES:
+        mode = "sem_site"
+    if sort_by not in VALID_SORTS:
+        sort_by = "score"
+
     try:
         limit = max(1, min(int(payload.get("limit") or 20), 100))
     except (TypeError, ValueError):
@@ -147,7 +213,9 @@ def search():
 
     job = _make_job()
     thread = threading.Thread(
-        target=_worker, args=(job, city, category, limit), daemon=True
+        target=_worker,
+        args=(job, city, category, limit, district, mode, min_rating, min_reviews, sort_by, com_phone),
+        daemon=True,
     )
     thread.start()
     return jsonify({"job_id": job["id"]})
@@ -168,6 +236,7 @@ def search_status():
             "leads": job["leads"],
             "stats": job["stats"],
             "source": job["source"],
+            "mode": job["mode"],
             "error": job["error"],
         }
     return jsonify(snapshot)

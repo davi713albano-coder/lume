@@ -6,6 +6,16 @@
   const searchBtnLabel = document.getElementById("search-btn-label");
   const categorySelect = document.getElementById("category");
   const categoryCustom = document.getElementById("category-custom");
+  const modeSelect = document.getElementById("mode");
+  const districtInput = document.getElementById("district");
+  const minRating = document.getElementById("min-rating");
+  const minReviews = document.getElementById("min-reviews");
+  const sortBy = document.getElementById("sort-by");
+  const comPhone = document.getElementById("com-phone");
+  const modeHint = document.getElementById("mode-hint");
+  const heroHl = document.getElementById("hero-hl");
+  const heroLead = document.getElementById("hero-lead");
+  const emptyText = document.getElementById("empty-text");
   const alertBox = document.getElementById("alert");
   const results = document.getElementById("results");
   const emptyState = document.getElementById("empty-state");
@@ -32,6 +42,83 @@
   let leads = [];
   let filtered = [];
   let polling = false;
+
+  const MODE_COPY = {
+    sem_site: {
+      hl: "ainda não têm site",
+      lead: "Varremos o Google Maps e captamos <strong>só quem não tem site</strong> — telefone, nota e endereço prontos para o primeiro contato.",
+      hint: "Comece pelos <strong>Mais recomendados</strong> — são os segmentos que mais compram site. Quanto mais específica a categoria, melhores os sinais: “pizzarias” rende mais que “restaurantes”.",
+      empty: "Nenhum negócio sem site encontrado. Experimente aumentar o número de resultados ou trocar a categoria.",
+    },
+    todos: {
+      hl: "têm ou não têm site",
+      lead: "Varremos o Google Maps e mostramos <strong>todos os negócios</strong> da categoria — com ou sem site, para você comparar o mercado de uma vez.",
+      hint: "Modo amplo: mostra tudo que foi captado. Combine com os filtros de nota e avaliações para refinar.",
+      empty: "Nada encontrado para essa busca. Experimente outra cidade ou categoria.",
+    },
+    com_site: {
+      hl: "já têm site",
+      lead: "Varremos o Google Maps e mostramos <strong>quem já tem site</strong> — ótima porta de entrada para vender redesign, manutenção ou melhorias.",
+      hint: "Foco em redesign: mostra quem já tem presença digital, priorizando nota, avaliações e telefone no score.",
+      empty: "Nenhum negócio com site encontrado. Tente outra cidade ou categoria.",
+    },
+  };
+
+  const STORAGE_KEY = "lume:settings";
+
+  const saveSettings = () => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          city: document.getElementById("city").value.trim(),
+          category: categorySelect.value,
+          categoryCustom: categoryCustom.value.trim(),
+          mode: modeSelect.value,
+          district: districtInput.value.trim(),
+          limit: document.getElementById("limit").value,
+          minRating: minRating.value,
+          minReviews: minReviews.value,
+          sortBy: sortBy.value,
+          comPhone: comPhone.checked,
+        })
+      );
+    } catch (_) {
+      /* localStorage indisponível: segue sem persistir. */
+    }
+  };
+
+  const loadSettings = () => {
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    } catch (_) {
+      saved = null;
+    }
+    if (!saved) return;
+    const apply = (field, value) => {
+      if (value !== undefined && value !== null && value !== "") field.value = value;
+    };
+    apply(document.getElementById("city"), saved.city);
+    apply(categorySelect, saved.category);
+    apply(categoryCustom, saved.categoryCustom);
+    apply(modeSelect, saved.mode);
+    apply(districtInput, saved.district);
+    apply(document.getElementById("limit"), saved.limit);
+    apply(minRating, saved.minRating);
+    apply(minReviews, saved.minReviews);
+    apply(sortBy, saved.sortBy);
+    comPhone.checked = !!saved.comPhone;
+    categoryCustom.hidden = categorySelect.value !== "__outro__";
+  };
+
+  const updateModeCopy = () => {
+    const copy = MODE_COPY[modeSelect.value] || MODE_COPY.sem_site;
+    modeHint.innerHTML = copy.hint;
+    if (heroHl) heroHl.textContent = copy.hl;
+    if (heroLead) heroLead.innerHTML = copy.lead;
+    if (emptyText) emptyText.textContent = copy.empty;
+  };
 
   const esc = (value) =>
     String(value ?? "")
@@ -70,6 +157,7 @@
   const renderStats = () => {
     const stats = {
       total: leads.length,
+      sem_site: leads.filter((l) => l.sem_site).length,
       com_phone: leads.filter((l) => (l.phone || "").trim()).length,
       nota_media: leads.length
         ? (leads.reduce((acc, l) => acc + (l.rating || 0), 0) / leads.length).toFixed(1)
@@ -77,8 +165,9 @@
     };
     statsBox.innerHTML = `
       <div class="stat"><div class="stat-value">${stats.total}</div><div class="stat-label">Leads captados</div></div>
+      <div class="stat stat-amber"><div class="stat-value">${stats.sem_site}</div><div class="stat-label">Sem site</div></div>
       <div class="stat stat-green"><div class="stat-value">${stats.com_phone}</div><div class="stat-label">Com telefone</div></div>
-      <div class="stat stat-amber"><div class="stat-value">${stats.nota_media}</div><div class="stat-label">Nota média</div></div>
+      <div class="stat stat-blue"><div class="stat-value">${stats.nota_media}</div><div class="stat-label">Nota média</div></div>
     `;
   };
 
@@ -116,6 +205,7 @@
 
     tableBody.innerHTML = filtered
       .map((lead) => {
+        const website = (lead.website || "").trim();
         const whatsapp = (lead.whatsapp || "").trim();
         const instagram = (lead.instagram || "").trim();
         const instaHandle = instagram ? "@" + instagram.replace(/^https?:\/\/(www\.)?(mobile\.)?instagram\.com\//i, "").replace(/\/+$/, "") : "";
@@ -124,6 +214,12 @@
           <tr>
             <td><div class="score-cell"><span class="score-num">${esc(lead.score)}</span>${scoreBars(lead.score)}</div></td>
             <td><div class="lead-name">${esc(lead.name)}${lead.history_status ? ` <span class="status-badge status-${esc(lead.history_status)}">${esc(lead.history_status)}</span>` : ""}</div></td>
+            <td>
+              ${lead.sem_site
+                ? `<span class="badge badge-nosite">Sem site</span>`
+                : `<span class="badge badge-hassite">Tem site</span>`}
+              ${website ? `<br/><a class="link" href="${esc(website)}" target="_blank" rel="noopener">${esc(website.replace(/^https?:\/\//, ""))}</a>` : ""}
+            </td>
             <td class="mono">${esc(formatPhone(lead.phone)) || '<span class="rating-muted">—</span>'}</td>
             <td>${whatsapp ? `<span class="badge badge-whats">WhatsApp</span><br/><span class="mono">${esc(formatPhone(whatsapp))}</span>` : '<span class="rating-muted">—</span>'}</td>
             <td>${instagram ? `<a class="link-maps" href="${esc(instagram)}" target="_blank" rel="noopener">${esc(instaHandle)} ↗</a>` : '<span class="rating-muted">—</span>'}</td>
@@ -213,6 +309,8 @@
     if (isCustom) categoryCustom.focus();
   });
 
+  modeSelect.addEventListener("change", updateModeCopy);
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     hideAlert();
@@ -230,12 +328,20 @@
     const payload = {
       city: document.getElementById("city").value.trim(),
       category,
+      district: districtInput.value.trim(),
+      mode: modeSelect.value,
       limit: Number(document.getElementById("limit").value),
+      min_rating: Number(minRating.value),
+      min_reviews: Number(minReviews.value),
+      sort_by: sortBy.value,
+      com_phone: comPhone.checked,
     };
     if (!payload.city) {
       showAlert("Informe a cidade", "Digite a cidade para buscar.");
       return;
     }
+
+    saveSettings();
 
     if (radarCaption) {
       radarCaption.textContent = "varrendo a cidade…";
@@ -385,4 +491,6 @@
   };
 
   revealOnScroll();
+  loadSettings();
+  updateModeCopy();
 })();

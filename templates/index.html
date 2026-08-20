@@ -40,8 +40,8 @@
     <section class="hero">
       <div class="hero-copy" data-reveal>
         <p class="eyebrow">Radar de prospecção</p>
-        <h1>Encontre os negócios da sua cidade que <span class="hl">ainda não têm site</span>.</h1>
-        <p class="lead">
+        <h1>Encontre os negócios da sua cidade que <span class="hl" id="hero-hl">ainda não têm site</span>.</h1>
+        <p class="lead" id="hero-lead">
           Varremos o Google Maps e captamos <strong>só quem não tem site</strong> —
           telefone, nota e endereço prontos para o primeiro contato.
         </p>
@@ -242,11 +242,63 @@
               </svg>
             </i>
           </button>
+
+          <div class="options-panel">
+            <div class="options-header">Configurações da busca</div>
+            <div class="options-grid">
+              <div class="field">
+                <label for="mode">Foco</label>
+                <select id="mode" name="mode">
+                  <option value="sem_site" selected>Só sem site</option>
+                  <option value="todos">Todos</option>
+                  <option value="com_site">Só com site</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="district">Bairro / área</label>
+                <input
+                  id="district"
+                  name="district"
+                  type="text"
+                  placeholder="ex: Pinheiros"
+                />
+              </div>
+              <div class="field">
+                <label for="min-rating">Nota mínima</label>
+                <select id="min-rating" name="min-rating">
+                  <option value="0" selected>Qualquer</option>
+                  <option value="3.0">3.0+</option>
+                  <option value="3.5">3.5+</option>
+                  <option value="4.0">4.0+</option>
+                  <option value="4.5">4.5+</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="min-reviews">Mín. avaliações</label>
+                <select id="min-reviews" name="min-reviews">
+                  <option value="0" selected>Qualquer</option>
+                  <option value="5">5+</option>
+                  <option value="10">10+</option>
+                  <option value="50">50+</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sort-by">Ordenar por</label>
+                <select id="sort-by" name="sort-by">
+                  <option value="score" selected>Score</option>
+                  <option value="rating">Nota</option>
+                  <option value="reviews">Avaliações</option>
+                  <option value="name">Nome</option>
+                </select>
+              </div>
+              <label class="check options-check">
+                <input type="checkbox" id="com-phone" />
+                <span>Só com telefone</span>
+              </label>
+            </div>
+          </div>
         </form>
-        <p class="hint">
-          Comece pelos <strong>Mais recomendados</strong> — são os segmentos que mais compram site.
-          Quanto mais específica a categoria, melhores os sinais: “pizzarias” rende mais que “restaurantes”.
-        </p>
+        <p class="hint" id="mode-hint"></p>
       </div>
     </section>
 
@@ -301,6 +353,7 @@
                 <tr>
                   <th>Score</th>
                   <th>Nome</th>
+                  <th>Site</th>
                   <th>Telefone</th>
                   <th>WhatsApp</th>
                   <th>Instagram</th>
@@ -326,7 +379,7 @@
           <path d="M24 24 L24 8" stroke="currentColor" stroke-width="1.5" opacity="0.6" />
         </svg>
         <h2>Sem sinais por aqui</h2>
-        <p>Os negócios dessa busca já têm site. Experimente aumentar o número de resultados ou trocar a categoria.</p>
+        <p id="empty-text">Os negócios dessa busca já têm site. Experimente aumentar o número de resultados ou trocar a categoria.</p>
       </div>
     </section>
   <section id="history" class="results" hidden>

@@ -13,6 +13,7 @@
   --amber-glow: rgba(255, 176, 32, 0.35);
   --green: #34d399;
   --red: #f87171;
+  --blue: #7fb8ff;
   --text: #f4f1e8;
   --muted: #a8a49a;
   --faint: #6e6a60;
@@ -443,6 +444,38 @@ body {
   align-items: end;
 }
 
+/* ---------- Search options ---------- */
+
+.options-panel {
+  grid-column: 1 / -1;
+  padding: 16px 18px 18px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.options-header {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin-bottom: 14px;
+}
+
+.options-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr 1fr 1fr auto;
+  gap: 14px;
+  align-items: end;
+}
+
+.options-check {
+  padding-bottom: 12px;
+  white-space: nowrap;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -751,11 +784,38 @@ body {
   margin-bottom: 4px;
 }
 
+.badge-nosite {
+  background: rgba(255, 176, 32, 0.08);
+  color: var(--amber);
+  border: 1px solid rgba(255, 176, 32, 0.3);
+  font-size: 10px;
+  padding: 3px 9px;
+}
+
+.badge-hassite {
+  background: rgba(96, 165, 250, 0.08);
+  color: var(--blue);
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  font-size: 10px;
+  padding: 3px 9px;
+}
+
+.link {
+  color: var(--blue);
+  text-decoration: none;
+  font-size: 12.5px;
+  word-break: break-all;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
 /* ---------- Stats (bento) ---------- */
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 14px;
   margin-bottom: 26px;
 }
@@ -792,6 +852,10 @@ body {
 
 .stat-green .stat-value {
   color: var(--green);
+}
+
+.stat-blue .stat-value {
+  color: var(--blue);
 }
 
 .stat-label {
@@ -1111,6 +1175,14 @@ tbody tr:last-child td {
     grid-column: 1 / -1;
     justify-content: center;
   }
+
+  .options-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 @media (max-width: 560px) {
@@ -1124,6 +1196,10 @@ tbody tr:last-child td {
 
   .field-narrow {
     grid-column: auto;
+  }
+
+  .options-grid {
+    grid-template-columns: 1fr;
   }
 
   .panel-core {
