@@ -15,17 +15,24 @@ e quer prospectar na própria cidade.
 Um negócio sem site é um cliente em potencial que você ainda não conhece. O Lume
 transforma o Google Maps num radar de prospecção:
 
-- **Filtro por "sem site"** — o coração do produto: nada de perder tempo com quem
-  já tem presença digital.
+- **Filtro por foco** — o coração do produto: por padrão o Lume entrega
+  **apenas negócios sem site**. Dois modos extras: **Todos** (mercado completo,
+  para comparar) e **Só com site** (porta de entrada para vender redesign).
 - **129 categorias em 10 grupos** — de móveis planejados a marmitarias, com um
   grupo "Mais recomendados" com os nichos de maior ticket e maior taxa de sem-site.
-- **Score de oportunidade** — cada lead é ranqueado de 0 a 100:
+- **Filtros de qualidade** — nota mínima, mínimo de avaliações e "só com
+  telefone", além de bairro/área para afunilar a busca. As configurações ficam
+  salvas no navegador para a próxima visita.
+- **Ordenação flexível** — por score, nota, volume de avaliações ou nome.
+- **Score de oportunidade** — cada lead é ranqueado de 0 a 100, com pesos que
+  variam conforme o foco da busca:
 
-| Critério | Peso | Por quê |
-| --- | --- | --- |
-| Sem site | 40 pts | É o seu cliente-alvo |
-| Nota no Maps | 30 pts | Negócio bem avaliado investe em imagem |
-| Volume de avaliações | 30 pts | Movimentação = chance de contratar |
+| Critério | Só sem site | Todos | Só com site |
+| --- | --- | --- | --- |
+| Sem site | 40 pts | 25 pts | — |
+| Nota no Maps | 30 pts | 35 pts | 40 pts |
+| Volume de avaliações | 30 pts | 25 pts | 40 pts |
+| Tem telefone | — | 15 pts | 20 pts |
 
 - **Contato pronto** — telefone normalizado, link do WhatsApp, Instagram,
   endereço e perfil no Maps, prontos para exportar em CSV ou Excel e partir
@@ -33,11 +40,15 @@ transforma o Google Maps num radar de prospecção:
 - **Histórico e follow-up** — cada busca salva os leads num banco local
   (SQLite); você marca o status de cada um (*novo, contatado, recusou, fechou*)
   na tela e o Lume sinaliza na tabela quem você já prospectou — sem contato
-  duplicado.
+  duplicado. Leads reencontrados numa busca nova têm os dados atualizados
+  (telefone, nota, site…) sem perder o status de follow-up, e o histórico
+  também pode ser exportado em CSV/Excel.
 
 ## Como funciona
 
-1. Informe a **cidade** + **tipo de negócio** + quantidade de resultados.
+1. Informe a **cidade** (opcionalmente bairro/área) + **tipo de negócio** +
+   quantidade de resultados, e afine com o **foco** (sem site, todos, com site),
+   filtros de nota/avaliações/telefone e a ordenação.
 2. Uma janela do Chrome abre no seu computador e o Lume varre o Google Maps com
    comportamento humano: scroll irregular, pausas aleatórias e patches de
    anti-detecção (stealth) para não ser bloqueado.
@@ -86,10 +97,15 @@ Copie `.env.example` para `.env` para configurar o token.
 | Rota | Método | Descrição |
 | --- | --- | --- |
 | `/` | GET | Interface web |
-| `/api/search` | POST | Dispara uma busca `{cidade, categoria, limit}` e retorna `job_id` |
+| `/api/search` | POST | Dispara uma busca `{cidade, categoria, bairro, modo, filtros, limit}` e retorna `job_id` |
 | `/api/search/status?job_id=` | GET | Polling do progresso e resultados |
-| `/api/export` | POST | Exporta os leads em `csv` ou `xlsx` |
+| `/api/export` | POST | Exporta os leads da busca em `csv` ou `xlsx` |
+| `/api/export/history` | POST | Exporta o histórico (opcionalmente filtrado por status) |
+| `/api/leads` | GET | Lista o histórico (filtros: `status`, `search`) |
 | `/api/health` | GET | Verificação de saúde |
+
+Os arquivos exportados já vêm com nome descritivo, por exemplo
+`leads-pizzarias-sao-paulo-2026-08-20.csv`.
 
 ## Estrutura do projeto
 
@@ -108,7 +124,8 @@ lume/
 ├── templates/index.html    # Interface
 ├── static/                 # CSS + JS da interface "radar" (OLED + âmbar)
 ├── assets/screenshot.png   # Screenshot da interface
-├── test_*.py               # 28 testes (pytest)
+├── docs/superpowers/specs/ # Specs de design do projeto
+├── test_*.py               # 62 testes (pytest)
 ├── requirements.txt
 ├── vercel.json
 └── iniciar.bat             # Inicialização automática no Windows
@@ -120,8 +137,9 @@ lume/
 pytest
 ```
 
-28 testes cobrindo stealth, scraping (parsing de cards), fallback Apify, scoring,
-telefones e fluxo completo da API.
+62 testes cobrindo stealth, scraping (parsing de cards), fallback Apify, scoring
+por modo, telefones, histórico com atualização de leads reencontrados, exportação
+(incluindo histórico) e fluxo completo da API.
 
 ## Avisos honestos
 

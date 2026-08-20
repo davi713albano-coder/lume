@@ -36,6 +36,8 @@
   const historyCount = document.getElementById("history-count");
   const historyStatusFilter = document.getElementById("history-status-filter");
   const historyClear = document.getElementById("history-clear");
+  const historyExportCsv = document.getElementById("history-export-csv");
+  const historyExportXlsx = document.getElementById("history-export-xlsx");
   const radarBips = document.getElementById("radar-bips");
   const radarCaption = document.getElementById("radar-caption");
 
@@ -373,29 +375,58 @@
   filterText.addEventListener("input", renderTable);
   filterPhone.addEventListener("change", renderTable);
 
+  const downloadExport = async (response, format) => {
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = response.headers.get("X-Filename") || `leads.${format === "csv" ? "csv" : "xlsx"}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const exportLeads = async (format) => {
     if (!filtered.length) return;
+    const isCustom = categorySelect.value === "__outro__";
+    const category = isCustom ? categoryCustom.value.trim() : categorySelect.value;
     try {
       const response = await fetch("/api/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ format, leads: filtered }),
+        body: JSON.stringify({
+          format,
+          leads: filtered,
+          city: document.getElementById("city").value.trim(),
+          category,
+        }),
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
         throw new Error(data.error || "Falha ao exportar.");
       }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = format === "csv" ? "leads.csv" : "leads.xlsx";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      await downloadExport(response, format);
     } catch (err) {
       showAlert("Não foi possível exportar", err.message);
+    }
+  };
+
+  const exportHistory = async (format) => {
+    const status = historyStatusFilter ? historyStatusFilter.value : "";
+    try {
+      const response = await fetch("/api/export/history", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ format, status }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "Falha ao exportar.");
+      }
+      await downloadExport(response, format);
+    } catch (err) {
+      showAlert("Não foi possível exportar o histórico", err.message);
     }
   };
 
@@ -469,6 +500,8 @@
 
   exportCsv.addEventListener("click", () => exportLeads("csv"));
   exportXlsx.addEventListener("click", () => exportLeads("xlsx"));
+  if (historyExportCsv) historyExportCsv.addEventListener("click", () => exportHistory("csv"));
+  if (historyExportXlsx) historyExportXlsx.addEventListener("click", () => exportHistory("xlsx"));
 
   const revealOnScroll = () => {
     const items = document.querySelectorAll("[data-reveal]");

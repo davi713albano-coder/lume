@@ -116,8 +116,8 @@ def _mixed_scrape(category, city, limit, progress=None, headless=False):
     return MIXED_LEADS
 
 
-def _run_search(**kwargs):
-    app_mod.run_scrape = _mixed_scrape
+def _run_search(scrape=None, **kwargs):
+    app_mod.run_scrape = scrape or _mixed_scrape
     payload = {"city": "São Paulo", "category": "pizzarias", "limit": 10, **kwargs}
     r = client.post("/api/search", json=payload)
     assert r.status_code == 200
@@ -212,3 +212,81 @@ def test_modo_invalido_cai_no_padrao():
     result = _run_search(mode="hackeado")
     assert result["mode"] == "sem_site"
     assert all(lead["sem_site"] for lead in result["leads"])
+
+
+def test_export_csv_post():
+    r = client.post("/api/export", json={
+        "format": "csv",
+        "leads": [{"name": "Pizzaria do Zé", "score": 80, "sem_site": True}],
+        "city": "São Paulo",
+        "category": "pizzarias",
+    })
+    assert r.status_code == 200
+    assert r.headers["Content-Type"].startswith("text/csv")
+    assert r.headers["X-Filename"].startswith("leads-pizzarias-sao-paulo-")
+    assert r.headers["X-Filename"].endswith(".csv")
+    assert "Nome" in r.get_data(as_text=True)
+
+
+def test_export_xlsx_post():
+    r = client.post("/api/export", json={
+        "format": "xlsx",
+        "leads": [{"name": "Pizzaria do Zé", "score": 80, "sem_site": True}],
+        "city": "São Paulo",
+        "category": "pizzarias",
+    })
+    assert r.status_code == 200
+    assert "spreadsheetml" in r.headers["Content-Type"]
+    assert r.headers["X-Filename"].endswith(".xlsx")
+
+
+def test_export_formato_invalido():
+    assert client.post("/api/export", json={"format": "pdf", "leads": []}).status_code == 400
+    assert client.post("/api/export/history", json={"format": "pdf"}).status_code == 400
+
+
+def test_export_historico_csv():
+    import lume.db as db
+
+    db.save_and_decorate("São Paulo", "pizzarias", "local", [
+        {"name": "Lead do Historico", "maps_url": "https://maps/exp1", "sem_site": True, "score": 55.0}
+    ])
+    r = client.post("/api/export/history", json={"format": "csv"})
+    assert r.status_code == 200
+    text = r.get_data(as_text=True)
+    assert "Status" in text and "Cidade" in text and "Categoria" in text
+    assert "Lead do Historico" in text
+    assert r.headers["X-Filename"].startswith("leads-historico-")
+    assert r.headers["X-Filename"].endswith(".csv")
+
+
+def test_export_historico_filtro_status():
+    import lume.db as db
+
+    leads = db.save_and_decorate("São Paulo", "pizzarias", "local", [
+        {"name": "Lead Fechado", "maps_url": "https://maps/exp2", "sem_site": True, "score": 70.0},
+        {"name": "Lead Novo", "maps_url": "https://maps/exp3", "sem_site": True, "score": 60.0},
+    ])
+    db.set_status(leads[0]["lead_id"], "fechou")
+
+    r = client.post("/api/export/history", json={"format": "csv", "status": "fechou"})
+    assert r.status_code == 200
+    text = r.get_data(as_text=True)
+    assert "Lead Fechado" in text
+    assert "Lead Novo" not in text
+    assert r.headers["X-Filename"].startswith("leads-historico-fechou-")
+
+
+def test_dedupe_por_maps_url_mantem_nomes_iguais():
+    leads = [
+        {"name": "Padaria Pão", "website": "", "phone": "11 90000-0001", "whatsapp": "",
+         "rating": 4.0, "reviews": 10, "address": "R1", "maps_url": "https://maps/dup1"},
+        {"name": "Padaria Pão", "website": "", "phone": "11 90000-0002", "whatsapp": "",
+         "rating": 4.5, "reviews": 20, "address": "R2", "maps_url": "https://maps/dup2"},
+        {"name": "Padaria Pão Filial", "website": "", "phone": "11 90000-0003", "whatsapp": "",
+         "rating": 4.8, "reviews": 30, "address": "R3", "maps_url": "https://maps/dup1"},
+    ]
+    result = _run_search(scrape=lambda category, city, limit, progress=None, headless=False: leads, mode="todos")
+    urls = [lead["maps_url"] for lead in result["leads"]]
+    # Mesmo nome com URLs diferentes são negócios distintos; URL repetida cai.
+    assert urls == ["https://maps/dup1", "https://maps/dup2"]

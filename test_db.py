@@ -87,3 +87,58 @@ def test_clear_leads():
     cleared = db.clear_leads()
     assert cleared == 2
     assert db.list_leads() == []
+
+
+def test_reencontro_atualiza_dados_e_mantem_status():
+    _setup()
+    db.save_and_decorate("Campinas", "barbearias", "local", [
+        _lead("Barbearia Nova", maps_url="https://maps/upd1")
+    ])
+    lead_id = db.list_leads()[0]["id"]
+    db.set_status(lead_id, "contatado")
+
+    atualizado = _lead("Barbearia Nova", maps_url="https://maps/upd1")
+    atualizado.update({"phone": "11900001111", "rating": 4.9, "reviews": 80, "score": 95.0})
+    leads = db.save_and_decorate("Sao Paulo", "barbearias", "apify", [atualizado])
+
+    rows = db.list_leads()
+    assert len(rows) == 1  # mesma linha, não duplicou
+    row = rows[0]
+    assert row["id"] == lead_id
+    assert row["phone"] == "11900001111"
+    assert row["rating"] == 4.9
+    assert row["reviews"] == 80
+    assert row["city"] == "Sao Paulo"
+    assert row["source"] == "apify"
+    assert row["status"] == "contatado"  # follow-up preservado
+    assert leads[0]["history_status"] == "contatado"
+
+
+def test_reencontro_sem_captura_nao_apaga_contato_conhecido():
+    _setup()
+    db.save_and_decorate("Campinas", "barbearias", "local", [
+        _lead("Barbearia Full", maps_url="https://maps/upd2")
+    ])
+    # Nova busca em que o painel não carregou: contato/site vieram vazios.
+    vazio = _lead("Barbearia Full", maps_url="https://maps/upd2")
+    vazio.update({"phone": "", "website": "", "sem_site": True, "rating": 4.0, "reviews": 5})
+    db.save_and_decorate("Campinas", "barbearias", "local", [vazio])
+
+    row = db.list_leads()[0]
+    assert row["phone"] == "11988887777"  # dado antigo preservado
+    assert row["rating"] == 4.0  # sinais numéricos sempre atualizam
+    assert row["sem_site"] == 1
+
+
+def test_reencontro_com_site_atualiza_sem_site():
+    _setup()
+    db.save_and_decorate("Campinas", "barbearias", "local", [
+        _lead("Barbearia Site", maps_url="https://maps/upd3")
+    ])
+    com_site = _lead("Barbearia Site", maps_url="https://maps/upd3")
+    com_site.update({"website": "https://barbeariasite.com.br", "sem_site": False})
+    db.save_and_decorate("Campinas", "barbearias", "local", [com_site])
+
+    row = db.list_leads()[0]
+    assert row["website"] == "https://barbeariasite.com.br"
+    assert row["sem_site"] == 0

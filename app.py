@@ -2,9 +2,12 @@
 
 import io
 import os
+import re
 import threading
+import unicodedata
 import uuid
 from collections import OrderedDict
+from datetime import date
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request, send_file
@@ -14,7 +17,7 @@ load_dotenv()
 import lume.db as db_module
 from lume import apify_client
 from lume.db import clear_leads, list_leads, save_and_decorate, set_status
-from lume.export import build_csv, build_xlsx
+from lume.export import COLUMNS, HISTORY_COLUMNS, build_csv, build_xlsx
 from lume.scoring import build_stats, score_lead
 from lume.scraper import BlockedError, ScraperError
 
@@ -44,6 +47,12 @@ def _as_int(value, default=0) -> int:
         return int(float(value))
     except (TypeError, ValueError):
         return default
+
+
+def _slug(value: str) -> str:
+    """'Pizzarias em São Paulo' -> 'pizzarias-em-sao-paulo' (para nomes de arquivo)."""
+    text = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-zA-Z0-9]+", "-", text).strip("-").lower()
 
 
 def _make_job():
@@ -150,11 +159,14 @@ def _worker(
     else:
         scored.sort(key=lambda lead: lead["score"], reverse=True)
 
-    # Remove duplicados (o Maps repete cards ao rolar).
+    # Remove duplicados (o Maps repete cards ao rolar). O link do Maps é a
+    # chave mais confiável; negócios diferentes com o mesmo nome não colapsam.
     seen = set()
     unique = []
     for lead in scored:
-        key = (lead["name"] or "").casefold()
+        maps_url = (lead.get("maps_url") or "").strip()
+        name = (lead.get("name") or "").strip().casefold()
+        key = ("url", maps_url) if maps_url else (("name", name) if name else None)
         if key and key not in seen:
             seen.add(key)
             unique.append(lead)
@@ -242,7 +254,27 @@ def search_status():
     return jsonify(snapshot)
 
 
-@app.get("/api/export")
+def _export_response(fmt, leads, columns, basename):
+    if fmt == "csv":
+        content = build_csv(leads, columns)
+        filename = f"{basename}.csv"
+        mimetype = "text/csv; charset=utf-8"
+    else:
+        content = build_xlsx(leads, columns)
+        filename = f"{basename}.xlsx"
+        mimetype = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    response = send_file(
+        io.BytesIO(content),
+        as_attachment=True,
+        download_name=filename,
+        mimetype=mimetype,
+    )
+    # O frontend baixa via fetch+blob: o nome vem por cabeçalho.
+    response.headers["X-Filename"] = filename
+    return response
+
+
+@app.post("/api/export")
 def export():
     payload = request.get_json(silent=True) or {}
     fmt = payload.get("format")
@@ -251,21 +283,23 @@ def export():
     if fmt not in ("csv", "xlsx"):
         return jsonify({"error": "Formato inválido."}), 400
 
-    if fmt == "csv":
-        content = build_csv(leads)
-        filename = "leads.csv"
-        mimetype = "text/csv; charset=utf-8"
-    else:
-        content = build_xlsx(leads)
-        filename = "leads.xlsx"
-        mimetype = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    city = _slug(payload.get("city") or "")
+    category = _slug(payload.get("category") or "")
+    parts = ["leads"] + [p for p in (category, city) if p] + [date.today().isoformat()]
+    return _export_response(fmt, leads, COLUMNS, "-".join(parts))
 
-    return send_file(
-        io.BytesIO(content),
-        as_attachment=True,
-        download_name=filename,
-        mimetype=mimetype,
-    )
+
+@app.post("/api/export/history")
+def export_history():
+    payload = request.get_json(silent=True) or {}
+    fmt = payload.get("format")
+    if fmt not in ("csv", "xlsx"):
+        return jsonify({"error": "Formato inválido."}), 400
+
+    status = (payload.get("status") or "").strip() or None
+    leads = list_leads(status=status)
+    parts = ["leads", "historico"] + ([_slug(status)] if status else []) + [date.today().isoformat()]
+    return _export_response(fmt, leads, HISTORY_COLUMNS, "-".join(parts))
 
 
 @app.get("/api/leads")

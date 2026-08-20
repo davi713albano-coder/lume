@@ -101,9 +101,56 @@ def _insert(conn: sqlite3.Connection, city: str, category: str, source: str, lea
     )
 
 
+def _update_existing(conn: sqlite3.Connection, existing, city: str, category: str, source: str, lead: dict) -> None:
+    """Atualiza um lead reencontrado numa busca nova, mantendo o status.
+
+    Nota/avaliações/score vêm sempre da busca mais recente. Campos de contato
+    (telefone, WhatsApp, etc.) só sobrescrevem quando a nova busca capturou um
+    valor — painel que não carrega deixa o campo em branco e não deve apagar
+    um dado já conhecido.
+    """
+    def keep(field: str) -> str:
+        return (lead.get(field) or "").strip() or existing[field]
+
+    # Site vazio = leitura falhou, não "perdeu o site": mantém o anterior.
+    website = (lead.get("website") or "").strip()
+    if website:
+        sem_site = 1 if lead.get("sem_site") else 0
+    else:
+        website = existing["website"]
+        sem_site = existing["sem_site"]
+
+    conn.execute(
+        """
+        UPDATE leads
+        SET phone = ?, whatsapp = ?, instagram = ?, address = ?, maps_url = ?,
+            website = ?, sem_site = ?, rating = ?, reviews = ?, score = ?,
+            city = ?, category = ?, source = ?
+        WHERE id = ?
+        """,
+        (
+            keep("phone"),
+            keep("whatsapp"),
+            keep("instagram"),
+            keep("address"),
+            keep("maps_url"),
+            website,
+            sem_site,
+            float(lead.get("rating") or 0),
+            int(lead.get("reviews") or 0),
+            float(lead.get("score") or 0),
+            city,
+            category,
+            source,
+            existing["id"],
+        ),
+    )
+
+
 def save_and_decorate(city: str, category: str, source: str, leads: list[dict]) -> list[dict]:
     """Salva leads novos no histórico e marca os já vistos com status anterior.
 
+    Leads reencontrados têm os dados atualizados (status de follow-up mantido).
     Retorna a mesma lista com `lead_id` e `history_status` anexados.
     """
     with get_conn() as conn:
@@ -112,6 +159,8 @@ def save_and_decorate(city: str, category: str, source: str, leads: list[dict]) 
             if existing is None:
                 _insert(conn, city, category, source, lead)
                 existing = _find_existing(conn, lead)
+            else:
+                _update_existing(conn, existing, city, category, source, lead)
             if existing is not None:
                 lead["lead_id"] = existing["id"]
                 lead["history_status"] = existing["status"]
