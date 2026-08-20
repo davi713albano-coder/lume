@@ -9,15 +9,19 @@ from collections import OrderedDict
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request, send_file
 
+load_dotenv()
+
+import lume.db as db_module
 from lume import apify_client
+from lume.db import list_leads, save_and_decorate, set_status
 from lume.export import build_csv, build_xlsx
 from lume.scoring import build_stats, score_lead
 from lume.scraper import BlockedError, ScraperError
 
-load_dotenv()
-
 app = Flask(__name__)
 app.config["JSON_SORT_KEYS"] = False
+
+db_module.init()
 
 JOBS: OrderedDict = OrderedDict()
 JOBS_LOCK = threading.Lock()
@@ -102,6 +106,8 @@ def _worker(job, city, category, limit):
             seen.add(key)
             unique.append(lead)
     scored = unique[:limit]
+    # Histórico local: salva leads novos e marca os já prospectados com o status.
+    scored = save_and_decorate(city, category, source, scored)
     with JOBS_LOCK:
         job["leads"] = scored
         job["stats"] = build_stats(scored)
@@ -167,7 +173,7 @@ def search_status():
     return jsonify(snapshot)
 
 
-@app.post("/api/export")
+@app.get("/api/export")
 def export():
     payload = request.get_json(silent=True) or {}
     fmt = payload.get("format")
@@ -191,6 +197,24 @@ def export():
         download_name=filename,
         mimetype=mimetype,
     )
+
+
+@app.get("/api/leads")
+def leads_list():
+    status = (request.args.get("status") or "").strip() or None
+    search = (request.args.get("search") or "").strip() or None
+    return jsonify(list_leads(status=status, search=search))
+
+
+@app.post("/api/leads/<int:lead_id>/status")
+def lead_status(lead_id):
+    payload = request.get_json(silent=True) or {}
+    status = str(payload.get("status") or "").strip()
+    try:
+        set_status(lead_id, status)
+    except ValueError:
+        return jsonify({"error": "Status inválido."}), 400
+    return jsonify({"ok": True})
 
 
 if __name__ == "__main__":

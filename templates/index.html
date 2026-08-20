@@ -329,6 +329,43 @@
         <p>Os negócios dessa busca já têm site. Experimente aumentar o número de resultados ou trocar a categoria.</p>
       </div>
     </section>
+  <section id="history" class="results" hidden>
+      <div class="results-head" data-reveal>
+        <h2 class="results-title">Histórico de prospecção</h2>
+        <span id="history-status-filter-wrap" class="filters">
+          <select id="history-status-filter" class="filter-select">
+            <option value="">Todos os status</option>
+            <option value="novo">Novo</option>
+            <option value="contatado">Contatado</option>
+            <option value="recusou">Recusou</option>
+            <option value="fechou">Fechou</option>
+          </select>
+        </span>
+      </div>
+
+      <div class="panel-shell" data-reveal>
+        <div class="panel-core table-panel">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Status</th>
+                  <th>Nome</th>
+                  <th>Telefone</th>
+                  <th>Cidade</th>
+                  <th>Categoria</th>
+                  <th>Nota</th>
+                  <th>Mudar status</th>
+                </tr>
+              </thead>
+              <tbody id="history-body"></tbody>
+            </table>
+          </div>
+          <p id="history-count" class="table-count"></p>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <footer class="footer">

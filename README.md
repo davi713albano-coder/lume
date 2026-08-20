@@ -30,6 +30,10 @@ transforma o Google Maps num radar de prospecção:
 - **Contato pronto** — telefone normalizado, link do WhatsApp, Instagram,
   endereço e perfil no Maps, prontos para exportar em CSV ou Excel e partir
   para a ligação.
+- **Histórico e follow-up** — cada busca salva os leads num banco local
+  (SQLite); você marca o status de cada um (*novo, contatado, recusou, fechou*)
+  na tela e o Lume sinaliza na tabela quem você já prospectou — sem contato
+  duplicado.
 
 ## Como funciona
 
@@ -73,6 +77,7 @@ python app.py
 | `APIFY_TOKEN` | não | Token do Apify para o fallback quando o Google bloquear. Crie uma conta gratuita em [apify.com](https://apify.com) (Settings → Integrations) e coloque no `.env` |
 | `LUME_HEADLESS` | não | `1` roda a busca sem abrir a janela do Chrome (modo oculto) |
 | `PORT` | não | Porta do servidor (padrão: `5000`) |
+| `LUME_DB` | não | Caminho do banco de histórico (padrão: `lume.db` na raiz do projeto) |
 
 Copie `.env.example` para `.env` para configurar o token.
 
@@ -98,6 +103,7 @@ lume/
 │   ├── apify_client.py     # Fallback para a API do Apify
 │   ├── scoring.py          # Score de oportunidade (sem site 40 / nota 30 / avaliações 30)
 │   ├── phones.py           # Normalização de telefones brasileiros
+│   ├── db.py               # Histórico SQLite + status de follow-up
 │   └── export.py           # Geração de CSV e XLSX
 ├── templates/index.html    # Interface
 ├── static/                 # CSS + JS da interface "radar" (OLED + âmbar)

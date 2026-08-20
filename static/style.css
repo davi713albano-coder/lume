@@ -1169,3 +1169,68 @@ tbody tr:last-child td {
     transition: none;
   }
 }
+
+/* ============================================================
+   Histórico de prospecção
+   ============================================================ */
+
+.filter-select {
+  background: var(--bg-3);
+  border: 1px solid var(--line);
+  color: var(--text, #e5e7eb);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.status-novo {
+  background: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.status-contatado {
+  background: rgba(251, 191, 36, 0.15);
+  color: #fbbf24;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+
+.status-recusou {
+  background: rgba(248, 113, 113, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+}
+
+.status-fechou {
+  background: rgba(52, 211, 153, 0.15);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+.history-empty {
+  color: var(--muted, #9ca3af);
+  text-align: center;
+  padding: 24px 0;
+}
+
+.history-status-select {
+  background: var(--bg-3);
+  border: 1px solid var(--line);
+  color: var(--text, #e5e7eb);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}

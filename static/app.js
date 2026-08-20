@@ -21,6 +21,10 @@
   const filterPhone = document.getElementById("filter-phone");
   const exportCsv = document.getElementById("export-csv");
   const exportXlsx = document.getElementById("export-xlsx");
+  const historySection = document.getElementById("history");
+  const historyBody = document.getElementById("history-body");
+  const historyCount = document.getElementById("history-count");
+  const historyStatusFilter = document.getElementById("history-status-filter");
   const radarBips = document.getElementById("radar-bips");
   const radarCaption = document.getElementById("radar-caption");
 
@@ -118,7 +122,7 @@
         return `
           <tr>
             <td><div class="score-cell"><span class="score-num">${esc(lead.score)}</span>${scoreBars(lead.score)}</div></td>
-            <td><div class="lead-name">${esc(lead.name)}</div></td>
+            <td><div class="lead-name">${esc(lead.name)}${lead.history_status ? ` <span class="status-badge status-${esc(lead.history_status)}">${esc(lead.history_status)}</span>` : ""}</div></td>
             <td class="mono">${esc(formatPhone(lead.phone)) || '<span class="rating-muted">—</span>'}</td>
             <td>${whatsapp ? `<span class="badge badge-whats">WhatsApp</span><br/><span class="mono">${esc(formatPhone(whatsapp))}</span>` : '<span class="rating-muted">—</span>'}</td>
             <td>${instagram ? `<a class="link-maps" href="${esc(instagram)}" target="_blank" rel="noopener">${esc(instaHandle)} ↗</a>` : '<span class="rating-muted">—</span>'}</td>
@@ -287,6 +291,62 @@
       showAlert("Não foi possível exportar", err.message);
     }
   };
+
+  const statusLabels = { novo: "novo", contatado: "contatado", recusou: "recusou", fechou: "fechou" };
+
+  const loadHistory = async () => {
+    if (!historyBody) return;
+    const status = historyStatusFilter ? historyStatusFilter.value : "";
+    try {
+      const response = await fetch(`/api/leads${status ? `?status=${encodeURIComponent(status)}` : ""}`);
+      const rows = await response.json();
+      if (rows.length === 0) {
+        historyBody.innerHTML = `<tr><td colspan="7" class="history-empty">Nenhum lead salvo ainda — faça uma busca para começar seu histórico.</td></tr>`;
+        historyCount.textContent = "";
+      } else {
+        historyBody.innerHTML = rows
+          .map((lead) => `
+            <tr>
+              <td><span class="status-badge status-${esc(lead.status)}">${esc(lead.status)}</span></td>
+              <td><div class="lead-name">${esc(lead.name)}</div></td>
+              <td class="mono">${esc(formatPhone(lead.phone)) || '<span class="rating-muted">—</span>'}</td>
+              <td>${esc(lead.city)}</td>
+              <td>${esc(lead.category)}</td>
+              <td>${lead.rating ? `<span class="rating">★ ${esc(lead.rating)}</span>` : '<span class="rating-muted">—</span>'}</td>
+              <td>
+                <select class="history-status-select" data-id="${lead.id}">
+                  ${Object.keys(statusLabels).map((s) => `<option value="${s}" ${s === lead.status ? "selected" : ""}>${statusLabels[s]}</option>`).join("")}
+                </select>
+              </td>
+            </tr>
+          `)
+          .join("");
+        historyCount.textContent = `${rows.length} lead${rows.length === 1 ? "" : "s"} no histórico`;
+      }
+      if (historySection) historySection.hidden = false;
+    } catch (err) {
+      historyCount.textContent = "";
+    }
+  };
+
+  if (historyBody) {
+    historyBody.addEventListener("change", async (event) => {
+      const select = event.target;
+      if (!select.classList.contains("history-status-select")) return;
+      try {
+        await fetch(`/api/leads/${select.dataset.id}/status`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: select.value }),
+        });
+      } catch (err) {
+        showAlert("Não foi possível atualizar o status", err.message);
+      }
+      loadHistory();
+    });
+    if (historyStatusFilter) historyStatusFilter.addEventListener("change", loadHistory);
+    loadHistory();
+  }
 
   exportCsv.addEventListener("click", () => exportLeads("csv"));
   exportXlsx.addEventListener("click", () => exportLeads("xlsx"));
