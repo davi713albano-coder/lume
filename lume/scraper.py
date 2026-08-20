@@ -6,6 +6,7 @@ import re
 from urllib.parse import quote_plus
 
 from lume.phones import normalize_phone
+from lume.social import is_social_url
 from lume.stealth import STEALTH_SCRIPT, detect_block
 
 
@@ -88,6 +89,25 @@ def normalize_card(card: dict) -> dict:
         "website": "",
         "instagram": "",
     }
+
+
+async def _detail_signature(panel) -> str:
+    """Fingerprint dos detalhes visíveis no painel (telefone/site/instagram).
+
+    Usado para saber se o painel já trocou de negócio após o clique.
+    """
+    tel = await panel.locator('a[href^="tel:"]').evaluate_all(
+        "els => els.map(e => e.getAttribute('href') || '')"
+    )
+    auth = await panel.locator(
+        'a[data-item-id="authority"], a[data-attrid="website"]'
+    ).evaluate_all("els => els.map(e => e.getAttribute('href') || '')")
+    insta = await panel.locator(
+        'a[href*="instagram.com"], a[href*="instagr.am"]'
+    ).evaluate_all("els => els.map(e => e.getAttribute('href') || '')")
+    return "||".join(
+        [",".join(sorted(set(x))) for x in (tel, auth, insta)]
+    )
 
 
 async def scrape_maps(
@@ -230,25 +250,48 @@ async def scrape_maps(
                 leads.append(lead)
             await report("Lendo resultados…", i + 1, total)
 
-        # Telefone e site: clicar em cada card e ler o painel lateral.
+        # Telefone, site e Instagram: clicar em cada card e ler o painel lateral.
         await report("Lendo telefones e sites…", 0, len(leads))
+        panel = page.locator('div[role="main"]')
+        prev_sig = await _detail_signature(panel)
         for idx, lead in enumerate(leads):
             card = cards.nth(idx)
+            # Garante que nenhum dado do lead anterior vaze para o próximo.
+            lead["phone"] = ""
+            lead["website"] = ""
+            lead["instagram"] = ""
             try:
                 await card.click()
-                await asyncio.sleep(random.uniform(1.2, 2.2))
-                panel = page.locator('div[role="main"]')
+                await asyncio.sleep(random.uniform(0.8, 1.4))
+                # Espera o painel realmente trocar de negócio antes de ler.
+                changed = False
+                for _ in range(8):
+                    await asyncio.sleep(0.6)
+                    sig = await _detail_signature(panel)
+                    if sig != prev_sig:
+                        changed = True
+                        prev_sig = sig
+                        break
+                if not changed:
+                    # Painel não trocou: deixa os dados em branco em vez de
+                    # copiar os do negócio anterior.
+                    await report("Lendo telefones e sites…", idx + 1, len(leads))
+                    continue
                 phone_el = panel.locator('a[href^="tel:"]').first
                 if await phone_el.count():
                     href = await phone_el.get_attribute("href")
                     lead["phone"] = normalize_phone(href.replace("tel:", "").strip()) if href else ""
                 site_el = panel.locator('a[data-item-id="authority"]').first
                 if await site_el.count():
-                    lead["website"] = await site_el.get_attribute("href") or ""
+                    href = await site_el.get_attribute("href") or ""
+                    if not is_social_url(href):
+                        lead["website"] = href
                 else:
                     site_el = panel.locator('a[data-attrid="website"]').first
                     if await site_el.count():
-                        lead["website"] = await site_el.get_attribute("href") or ""
+                        href = await site_el.get_attribute("href") or ""
+                        if not is_social_url(href):
+                            lead["website"] = href
                 insta_el = panel.locator('a[href*="instagram.com"], a[href*="instagr.am"]').first
                 if await insta_el.count():
                     href = await insta_el.get_attribute("href")

@@ -29,3 +29,8 @@ def test_normalize_sem_dados():
     assert out["maps_url"] == ""
     assert out["whatsapp"] == ""
     assert out["instagram"] == ""
+
+
+def test_normalize_website_social_vira_vazio():
+    out = normalize({"name": "Loja", "website": "https://www.instagram.com/loja/"})
+    assert out["website"] == ""

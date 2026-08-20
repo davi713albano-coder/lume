@@ -9,6 +9,7 @@ import time
 import requests
 
 from lume.phones import normalize_phone
+from lume.social import is_social_url
 
 ACTOR_ID = "s-r~free-google-maps-scraper"
 API_BASE = "https://api.apify.com/v2"
@@ -80,9 +81,10 @@ def normalize(row: dict) -> dict:
     maps_url = (
         f"https://www.google.com/maps/place/?q=place_id:{place_id}" if place_id else ""
     )
+    website = row.get("website") or ""
     return {
         "name": row.get("name") or "",
-        "website": row.get("website") or "",
+        "website": "" if is_social_url(website) else website,
         "phone": normalize_phone(row.get("phone")),
         "whatsapp": "",
         "instagram": "",

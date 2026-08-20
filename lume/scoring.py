@@ -2,14 +2,21 @@
 
 import math
 
+from lume.social import is_social_url
+
 WEIGHT_NO_SITE = 40
 WEIGHT_RATING = 30
 WEIGHT_REVIEWS = 30
 
 
+def has_real_website(website) -> bool:
+    """Tem site próprio — link de rede social (Instagram, WhatsApp etc.) não conta."""
+    return bool((website or "").strip()) and not is_social_url(website)
+
+
 def score_lead(place: dict) -> dict:
     score = 0
-    has_site = bool((place.get("website") or "").strip())
+    has_site = has_real_website(place.get("website"))
     if not has_site:
         score += WEIGHT_NO_SITE
     rating = max(0.0, min(place.get("rating") or 0.0, 5.0))
