@@ -2,6 +2,13 @@
 
 Data: 2026-08-19
 
+> **Documento histórico.** É a spec original e não descreve mais o estado atual:
+> o app virou **Lume**, o pacote é `lume/` (não `leadfinder/`), a fonte primária
+> é scraping local com Playwright (o Apify ficou como fallback, e o Outscraper
+> saiu de cena) e `POST /api/search` devolve `job_id` com polling em vez de
+> retornar `{leads, stats}` na hora. Vale como registro de decisão, não como
+> referência de implementação.
+
 ## Visão geral
 
 App web local que busca negócios no Google Maps via API do Outscraper,

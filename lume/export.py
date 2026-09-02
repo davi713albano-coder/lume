@@ -7,6 +7,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from lume.phones import whatsapp_link
+
 COLUMNS = [
     ("score", "Score"),
     ("name", "Nome"),
@@ -59,10 +61,17 @@ _WIDTHS = {
     "created_at": 20,
 }
 
+# Colunas que não saem cruas na planilha.
+_RENDERERS = {
+    "sem_site": lambda value: "Sim" if value else "Nao",
+    # WhatsApp vira link clicável direto do Excel/Sheets.
+    "whatsapp": whatsapp_link,
+}
+
 
 def _row(lead: dict, columns: list) -> list:
     return [
-        lead.get(key) if key != "sem_site" else ("Sim" if lead.get(key) else "Nao")
+        _RENDERERS[key](lead.get(key)) if key in _RENDERERS else lead.get(key)
         for key, _ in columns
     ]
 

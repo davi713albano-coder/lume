@@ -149,6 +149,14 @@
     return String(value || "");
   };
 
+  // '11988887777' -> 'https://wa.me/5511988887777'. 0800 e número torto ficam sem link.
+  const whatsappLink = (value) => {
+    let digits = String(value || "").replace(/\D/g, "");
+    if (digits.startsWith("55") && (digits.length === 12 || digits.length === 13)) digits = digits.slice(2);
+    if (digits.startsWith("0") || (digits.length !== 10 && digits.length !== 11)) return "";
+    return `https://wa.me/55${digits}`;
+  };
+
   const scoreBars = (score) => {
     const filled = Math.max(1, Math.min(4, Math.round(score / 25)));
     let bars = "";
@@ -209,6 +217,7 @@
       .map((lead) => {
         const website = (lead.website || "").trim();
         const whatsapp = (lead.whatsapp || "").trim();
+        const waLink = whatsappLink(whatsapp);
         const instagram = (lead.instagram || "").trim();
         const instaHandle = instagram ? "@" + instagram.replace(/^https?:\/\/(www\.)?(mobile\.)?instagram\.com\//i, "").replace(/\/+$/, "") : "";
         const rating = lead.rating || 0;
@@ -223,7 +232,7 @@
               ${website ? `<br/><a class="link" href="${esc(website)}" target="_blank" rel="noopener">${esc(website.replace(/^https?:\/\//, ""))}</a>` : ""}
             </td>
             <td class="mono">${esc(formatPhone(lead.phone)) || '<span class="rating-muted">—</span>'}</td>
-            <td>${whatsapp ? `<span class="badge badge-whats">WhatsApp</span><br/><span class="mono">${esc(formatPhone(whatsapp))}</span>` : '<span class="rating-muted">—</span>'}</td>
+            <td>${waLink ? `<a class="link-whats" href="${esc(waLink)}" target="_blank" rel="noopener"><span class="badge badge-whats">WhatsApp</span><br/><span class="mono">${esc(formatPhone(whatsapp))}</span></a>` : '<span class="rating-muted">—</span>'}</td>
             <td>${instagram ? `<a class="link-maps" href="${esc(instagram)}" target="_blank" rel="noopener">${esc(instaHandle)} ↗</a>` : '<span class="rating-muted">—</span>'}</td>
             <td>${rating ? `<span class="rating">★ ${esc(rating)}</span>` : '<span class="rating-muted">—</span>'}</td>
             <td class="mono">${esc(lead.reviews ?? "") || '<span class="rating-muted">—</span>'}</td>

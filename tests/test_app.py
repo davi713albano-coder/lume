@@ -1,14 +1,5 @@
 # test_app.py
-import os
-import sys
-import tempfile
-import threading
 import time
-
-os.environ["LUME_DB"] = os.path.join(tempfile.gettempdir(), "lume_test_app.db")
-if os.path.exists(os.environ["LUME_DB"]):
-    os.remove(os.environ["LUME_DB"])
-sys.path.insert(0, ".")
 
 import app as app_mod
 from lume.scraper import BlockedError

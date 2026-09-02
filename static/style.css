@@ -784,6 +784,16 @@ body {
   margin-bottom: 4px;
 }
 
+.link-whats {
+  display: inline-block;
+  color: var(--green);
+  text-decoration: none;
+}
+
+.link-whats:hover .mono {
+  text-decoration: underline;
+}
+
 .badge-nosite {
   background: rgba(255, 176, 32, 0.08);
   color: var(--amber);

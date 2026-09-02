@@ -2,11 +2,27 @@
 
 import os
 import sqlite3
+import tempfile
 from pathlib import Path
 
-DB_PATH = Path(
-    os.environ.get("LUME_DB", str(Path(__file__).resolve().parent.parent / "lume.db"))
-)
+
+def _default_db_path() -> Path:
+    """Caminho do banco: `LUME_DB` se definido, senão a raiz do projeto.
+
+    Em ambiente serverless (Vercel) a raiz é read-only e só o diretório
+    temporário aceita escrita — sem esse fallback o `import app` derrubava o
+    deploy inteiro, porque `init()` roda no import.
+    """
+    env = os.environ.get("LUME_DB", "").strip()
+    if env:
+        return Path(env)
+    local = Path(__file__).resolve().parent.parent / "lume.db"
+    if os.access(local.parent, os.W_OK):
+        return local
+    return Path(tempfile.gettempdir()) / "lume.db"
+
+
+DB_PATH = _default_db_path()
 
 STATUSES = ("novo", "contatado", "recusou", "fechou")
 
@@ -32,6 +48,7 @@ CREATE TABLE IF NOT EXISTS leads (
 );
 CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status);
 CREATE INDEX IF NOT EXISTS idx_leads_city ON leads(city);
+CREATE INDEX IF NOT EXISTS idx_leads_maps_url ON leads(maps_url);
 """
 
 
@@ -47,7 +64,19 @@ def init() -> None:
         conn.executescript(_SCHEMA)
 
 
-def _find_existing(conn: sqlite3.Connection, lead: dict):
+def _escape_like(value: str) -> str:
+    """Escapa curingas do LIKE: buscar '50%' não pode casar com tudo."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _find_existing(conn: sqlite3.Connection, lead: dict, city: str = ""):
+    """Procura o mesmo negócio no histórico.
+
+    Ordem: link do Maps (identidade real) -> nome + endereço -> nome + cidade,
+    esse último só quando o lead veio sem link e sem endereço. Casar apenas por
+    nome colapsava rede e franquia: as 12 lojas "Cacau Show" da cidade viravam
+    uma única linha no histórico e 11 leads desapareciam.
+    """
     maps_url = (lead.get("maps_url") or "").strip()
     if maps_url:
         row = conn.execute(
@@ -55,26 +84,33 @@ def _find_existing(conn: sqlite3.Connection, lead: dict):
         ).fetchone()
         if row:
             return row
+
     name = (lead.get("name") or "").strip()
+    if not name:
+        return None
+
     address = (lead.get("address") or "").strip()
-    if name and address:
-        row = conn.execute(
-            "SELECT * FROM leads WHERE lower(name) = ? AND address = ?",
-            (name.casefold(), address),
+    if address:
+        # Endereço igual é o mesmo negócio. Linha sem endereço (leitura antiga
+        # que falhou) também casa, para completar o cadastro em vez de duplicar.
+        return conn.execute(
+            """
+            SELECT * FROM leads
+            WHERE lower(name) = ? AND (address = ? OR address = '')
+            ORDER BY CASE WHEN address = ? THEN 0 ELSE 1 END, id
+            LIMIT 1
+            """,
+            (name.casefold(), address, address),
         ).fetchone()
-        if row:
-            return row
-    if name:
-        row = conn.execute(
-            "SELECT * FROM leads WHERE lower(name) = ?", (name.casefold(),)
-        ).fetchone()
-        if row:
-            return row
-    return None
+
+    return conn.execute(
+        "SELECT * FROM leads WHERE lower(name) = ? AND city = ? AND address = '' LIMIT 1",
+        (name.casefold(), city),
+    ).fetchone()
 
 
-def _insert(conn: sqlite3.Connection, city: str, category: str, source: str, lead: dict) -> None:
-    conn.execute(
+def _insert(conn: sqlite3.Connection, city: str, category: str, source: str, lead: dict) -> int:
+    cursor = conn.execute(
         """
         INSERT INTO leads (name, status, phone, whatsapp, instagram, rating,
                            reviews, address, maps_url, website, sem_site, score,
@@ -99,6 +135,7 @@ def _insert(conn: sqlite3.Connection, city: str, category: str, source: str, lea
             source,
         ),
     )
+    return int(cursor.lastrowid)
 
 
 def _update_existing(conn: sqlite3.Connection, existing, city: str, category: str, source: str, lead: dict) -> None:
@@ -155,13 +192,12 @@ def save_and_decorate(city: str, category: str, source: str, leads: list[dict]) 
     """
     with get_conn() as conn:
         for lead in leads:
-            existing = _find_existing(conn, lead)
+            existing = _find_existing(conn, lead, city)
             if existing is None:
-                _insert(conn, city, category, source, lead)
-                existing = _find_existing(conn, lead)
+                lead["lead_id"] = _insert(conn, city, category, source, lead)
+                lead["history_status"] = "novo"
             else:
                 _update_existing(conn, existing, city, category, source, lead)
-            if existing is not None:
                 lead["lead_id"] = existing["id"]
                 lead["history_status"] = existing["status"]
     return leads
@@ -175,8 +211,11 @@ def list_leads(status: str | None = None, search: str | None = None) -> list[dic
         where.append("status = ?")
         params.append(status)
     if search:
-        where.append("(name LIKE ? OR phone LIKE ? OR address LIKE ? OR city LIKE ?)")
-        like = f"%{search}%"
+        where.append(
+            "(name LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\'"
+            " OR address LIKE ? ESCAPE '\\' OR city LIKE ? ESCAPE '\\')"
+        )
+        like = f"%{_escape_like(search)}%"
         params.extend([like, like, like, like])
     if where:
         sql += " WHERE " + " AND ".join(where)

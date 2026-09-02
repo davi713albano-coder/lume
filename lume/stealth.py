@@ -1,7 +1,7 @@
 """Anti-detecção para o scraping do Google Maps.
 
-Combina o playwright-stealth (biblioteca) com patches manuais extras.
-STEALTH_SCRIPT é aplicado via add_init_script ANTES de qualquer navegação.
+Patches próprios, sem biblioteca externa: STEALTH_SCRIPT é aplicado via
+add_init_script ANTES de qualquer navegação.
 """
 
 STEALTH_SCRIPT = r"""

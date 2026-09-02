@@ -142,3 +142,44 @@ def test_reencontro_com_site_atualiza_sem_site():
     row = db.list_leads()[0]
     assert row["website"] == "https://barbeariasite.com.br"
     assert row["sem_site"] == 0
+
+
+def test_rede_com_mesmo_nome_nao_colapsa():
+    """Franquia é o caso normal numa busca por categoria.
+
+    Casar só por nome fazia as 12 lojas "Cacau Show" da cidade virarem uma
+    linha só — 11 leads desapareciam do histórico.
+    """
+    _setup()
+    db.save_and_decorate("Campinas", "chocolates", "local", [
+        _lead("Cacau Show", address="Av. Brasil, 100"),
+        _lead("Cacau Show", address="Rua XV, 900"),
+    ])
+    rows = db.list_leads()
+    assert len(rows) == 2
+    assert {row["address"] for row in rows} == {"Av. Brasil, 100", "Rua XV, 900"}
+
+
+def test_lead_sem_endereco_completa_linha_existente():
+    _setup()
+    db.save_and_decorate("Campinas", "barbearias", "local", [_lead("Barbearia Sem End", address="")])
+    db.save_and_decorate("Campinas", "barbearias", "local", [_lead("Barbearia Sem End", address="Rua Nova, 5")])
+    rows = db.list_leads()
+    assert len(rows) == 1  # completou o cadastro em vez de duplicar
+    assert rows[0]["address"] == "Rua Nova, 5"
+
+
+def test_mesmo_nome_em_cidades_diferentes_sao_leads_distintos():
+    _setup()
+    db.save_and_decorate("Campinas", "barbearias", "local", [_lead("Barbearia Dupla", address="")])
+    db.save_and_decorate("Sao Paulo", "barbearias", "local", [_lead("Barbearia Dupla", address="")])
+    assert len(db.list_leads()) == 2
+
+
+def test_busca_escapa_curinga_do_like():
+    _setup()
+    db.save_and_decorate("Campinas", "barbearias", "local", [_lead("Barbearia ABC")])
+    # '%' e '_' são curingas do LIKE: sem escape retornavam o histórico inteiro.
+    assert db.list_leads(search="%") == []
+    assert db.list_leads(search="_") == []
+    assert len(db.list_leads(search="ABC")) == 1

@@ -34,9 +34,11 @@ transforma o Google Maps num radar de prospecção:
 | Volume de avaliações | 30 pts | 25 pts | 40 pts |
 | Tem telefone | — | 15 pts | 20 pts |
 
-- **Contato pronto** — telefone normalizado, link do WhatsApp, Instagram,
-  endereço e perfil no Maps, prontos para exportar em CSV ou Excel e partir
-  para a ligação.
+- **Contato pronto** — telefone normalizado, link do WhatsApp (celular vira
+  `wa.me` clicável na tela e na planilha), Instagram, endereço e perfil no Maps,
+  prontos para exportar em CSV ou Excel e partir para a ligação. O contato só
+  entra quando o painel do negócio certo confirma o dado: campo vazio é melhor
+  que telefone de outra loja.
 - **Histórico e follow-up** — cada busca salva os leads num banco local
   (SQLite); você marca o status de cada um (*novo, contatado, recusou, fechou*)
   na tela e o Lume sinaliza na tabela quem você já prospectou — sem contato
@@ -118,14 +120,16 @@ lume/
 │   ├── stealth.py          # Patches anti-detecção + detecção de bloqueio
 │   ├── apify_client.py     # Fallback para a API do Apify
 │   ├── scoring.py          # Score de oportunidade (sem site 40 / nota 30 / avaliações 30)
-│   ├── phones.py           # Normalização de telefones brasileiros
+│   ├── social.py           # Rede social não é site + normalização de perfil
+│   ├── phones.py           # Telefones brasileiros e links de WhatsApp
 │   ├── db.py               # Histórico SQLite + status de follow-up
 │   └── export.py           # Geração de CSV e XLSX
 ├── templates/index.html    # Interface
 ├── static/                 # CSS + JS da interface "radar" (OLED + âmbar)
 ├── assets/screenshot.png   # Screenshot da interface
 ├── docs/superpowers/specs/ # Specs de design do projeto
-├── test_*.py               # 62 testes (pytest)
+├── tests/                  # 99 testes (pytest) + conftest com banco temporário
+├── pytest.ini
 ├── requirements.txt
 ├── vercel.json
 └── iniciar.bat             # Inicialização automática no Windows
@@ -137,8 +141,9 @@ lume/
 pytest
 ```
 
-62 testes cobrindo stealth, scraping (parsing de cards), fallback Apify, scoring
-por modo, telefones, histórico com atualização de leads reencontrados, exportação
+99 testes cobrindo stealth, scraping (parsing de cards, leitura do painel de
+detalhes com Chromium real, rolagem do feed), fallback Apify, scoring por modo,
+telefones/WhatsApp, histórico com atualização de leads reencontrados, exportação
 (incluindo histórico) e fluxo completo da API.
 
 ## Avisos honestos

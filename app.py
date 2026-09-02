@@ -102,7 +102,7 @@ def _worker(
         raw_limit = min(limit + 10, 100)
         leads = run_scrape(category, location, raw_limit, progress=progress, headless=HEADLESS)
         source = "local"
-    except BlockedError as exc:
+    except BlockedError:
         # Fallback automático para o Apify se configurado.
         if apify_client.is_configured():
             progress("Google bloqueou o scraping local; usando o Apify…")

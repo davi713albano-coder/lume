@@ -1,7 +1,4 @@
 # test_scoring.py
-import sys
-sys.path.insert(0, ".")
-
 from lume.scoring import build_stats, has_real_website, score_lead
 
 

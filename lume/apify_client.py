@@ -8,8 +8,8 @@ import time
 
 import requests
 
-from lume.phones import normalize_phone
-from lume.social import is_social_url
+from lume.phones import normalize_phone, whatsapp_from_phone, whatsapp_from_url
+from lume.social import is_social_url, normalize_instagram
 
 ACTOR_ID = "s-r~free-google-maps-scraper"
 API_BASE = "https://api.apify.com/v2"
@@ -82,12 +82,15 @@ def normalize(row: dict) -> dict:
         f"https://www.google.com/maps/place/?q=place_id:{place_id}" if place_id else ""
     )
     website = row.get("website") or ""
+    phone = normalize_phone(row.get("phone"))
+    # Quando o "site" é uma rede social ele não conta como site — mas o
+    # Instagram/WhatsApp de lá é contato útil e antes era jogado fora.
     return {
         "name": row.get("name") or "",
         "website": "" if is_social_url(website) else website,
-        "phone": normalize_phone(row.get("phone")),
-        "whatsapp": "",
-        "instagram": "",
+        "phone": phone,
+        "whatsapp": whatsapp_from_url(website) or whatsapp_from_phone(phone),
+        "instagram": normalize_instagram(website),
         "rating": _to_float(row.get("rating")),
         "reviews": _to_int(row.get("reviews_count")),
         "address": row.get("address") or "",

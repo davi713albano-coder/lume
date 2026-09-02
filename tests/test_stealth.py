@@ -1,7 +1,4 @@
 # test_stealth.py
-import sys
-sys.path.insert(0, ".")
-
 from lume.stealth import STEALTH_SCRIPT, BLOCK_PATTERNS, detect_block
 
 
